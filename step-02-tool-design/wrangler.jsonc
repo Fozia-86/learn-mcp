@@ -1,0 +1,16 @@
+// Wrangler config: tells Cloudflare how to build and run this Worker.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-02",
+  "main": "src/index.ts",
+  // Today's date in UTC when this step was created. Node.js compatibility is
+  // on by default for dates from 2026-08-04, so no nodejs_compat flag.
+  "compatibility_date": "2026-12-13",
+  "observability": { "enabled": true },
+  // Workers KV: where the notes live, so every copy of the Worker sees them.
+  // Created with: npx wrangler kv namespace create learn-mcp-step-02-notes
+  // The code reaches it as env.NOTES. The id is not a secret.
+  "kv_namespaces": [
+    { "binding": "NOTES", "id": "a8f7583a36a74a31994a0d64486e69fe" }
+  ]
+}
