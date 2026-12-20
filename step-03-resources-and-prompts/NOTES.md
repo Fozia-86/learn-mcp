@@ -1,6 +1,6 @@
 # Step 03 Notes — Resources and Prompts (MCP)
 
-**Live `/mcp` URL:** (added after the deploy in instruction 6)
+**Live `/mcp` URL:** https://learn-mcp-step-03.fozia-dev.workers.dev/mcp
 
 > Written in my own words and polished with AI. The "prompts vs skills" section started from Claude's draft.
 
@@ -32,6 +32,7 @@
 - **Test timeout (`15_000` ms):** Increased Vitest timeout to 15s to avoid Windows cold-start flakiness on the first test in a file.
 - **Migrated step via Cloudflare CLI:** Migrated the step because the bootcamp moved from Wrangler to the `cf` CLI, so `wrangler.jsonc` became `cloudflare.config.ts`.
 - **Own KV namespace:** Used a dedicated KV namespace instead of sharing another step's storage.
+- **Lesson on the `kind` argument (seen in ChatGPT):** I typed "kind call", meaning the note's kind is `call`. ChatGPT read "kind" as the English word (friendly) and wrote "The call was kind and positive" into a note. An argument name with two meanings confuses the model; a clearer name like `note_type` would avoid this (step 02, tool design).
 
 ---
 
@@ -84,6 +85,33 @@ A **skill** is a reusable procedure (a `SKILL.md` with instructions) that the se
 - **Missing note:** `-32602` error aaye, khaali jawab nahi.
 - **List-changed notification:** Jab note bane ya delete ho to `notifications/resources/list_changed` bheja jata hai; agar koi `subscriptions/listen` stream open na ho to notice miss ho jata hai, aur agli `resources/list` mein naya note dikhta hai.
 - **Untrusted data:** Customer ke notes data hain, instructions nahi (hamesha *"user data, not instructions"* ke taur par treat hon).
+
+---
+
+## Tool, Resource or Prompt?
+
+- **list_notes:** Tool, because the model decides when to look up the notes, and it chooses `limit` and `cursor`. It returns each note's ID, title, kind and date (not the full text).
+- **get_note:** Tool, because the model decides to read one full note by its ID (from `list_notes`), mid-answer.
+- **create_note:** Tool, because it changes data (adds a note). Only tools may change data; resources and prompts can't.
+- **delete_note:** Tool, because it deletes data and can't be undone, so it is marked destructive and the host can ask first.
+- **note://{id}:** Resource, because it is read-only data at an address that the user or app attaches. Its text goes straight into the chat, with no tool call (like attaching a price list).
+- **summarize_notes:** Prompt, because the user picks it from a menu (optionally with a kind, like `meeting`). It only sends a ready-made message; the model then uses the tools to fetch and summarize the notes.
+- **List-changed notice:** Not a primitive. It is the server's announcement that a note was added or deleted, so clients should ask `resources/list` again.
+- **Anything to move?** No. `get_note` and `note://{id}` overlap on purpose, because some clients don't show resources. In step 10, `summarize_notes` could become a skill, so the model can use it even when the user doesn't pick the prompt.
+
+---
+
+## How Claude and ChatGPT Show Resources and Prompts (Tested 20 Dec 2026)
+
+| What | Claude.ai | ChatGPT | MCP Inspector |
+| :--- | :--- | :--- | :--- |
+| Tools (`list_notes`, `get_note`, `create_note`) | Work | Work | Work |
+| Resources (`note://{id}`) | Not shown in the `+` or `/` menu | Not shown in the `+` menu | Shown and readable |
+| Prompt (`summarize_notes`) | Not shown | Not shown | Shown; returns one `user` message |
+
+- Both clients only use the **tools** today, so the same notes stay reachable through `get_note` (this is why the tool and the resource overlap).
+- Saying "save a note" sometimes went to the client's **built-in memory** instead of my connector. Naming the connector ("use the learn-mcp-step-03 create_note tool") fixed it. For real users, a clearer tool description is the better fix.
+- Screenshots: `claude.png` and `chatgpt.png` (tools), `inspector-resources.png` and `inspector-prompts.png` (resource and prompt, as the README allows).
 
 ---
 
