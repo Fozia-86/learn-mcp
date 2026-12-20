@@ -122,8 +122,12 @@ A **skill** is a reusable procedure (a `SKILL.md` with instructions) that the se
 - Screenshots: `claude.png` aur `chatgpt.png` (ya MCP Inspector).
 - Tag: `step-03-done` push karein aur form submit karein.
 
+## Practice
+
+Practice: 15/15 (1 D, 2 A, 3 B, 4 C, 5 D, 6 A, 7 B, 8 C, 9 D, 10 B, 11 C, 12 B, 13 A, 14 D, 15 A)
+
 ## Reflection (3 Lines)
 
-1. **Learned:** ...
-2. **Hard & how solved:** ...
-3. **Next to learn:** ...
+1. **Learned:** I practised the MCP primitives (tools, resources and prompts) on a live server and saw how they differ. I still need to keep their control and roles clear: for example, `create_note` is a tool and `note://{id}` is a resource, and a list of notes is not a prompt.
+2. **Hard & how solved:** The flow between the Tools tab and the Resources tab got mixed up for me (list, then create, then get note, then resources). The quiz questions took extra effort after translating them into Roman Urdu. In Claude and ChatGPT, I had to name the connector in the first prompt of a new chat, so it used the connector instead of its built-in memory. I worked through it by checking step by step.
+3. **Next to learn:** I will read Field guide F8 again, learn tools, resources and prompts again through examples, and practise until they are clear. Understanding the code is still hard for me, and this step created a lot of confusion, so I will keep practising reading the code.
