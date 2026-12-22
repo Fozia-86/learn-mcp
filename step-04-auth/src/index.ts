@@ -1,4 +1,5 @@
-// Step 04 (copied from step 03, sign-in comes next): the notes server offers all three MCP primitives.
+// Step 04: the notes server, now with a sign-in server (Better Auth) beside it.
+// It offers all three MCP primitives.
 // Tools (the model picks): list_notes, get_note, create_note, delete_note.
 // Resources (the app or user picks): each note at note://{id}.
 // Prompts (the user picks, often from a slash menu): summarize_notes.
@@ -17,6 +18,8 @@ import {
   removeNote,
   saveNote,
 } from "./notes";
+import { createAuth } from "./auth";
+import { consentPage, signInPage } from "./pages";
 
 // ---------- Schemas: inputs are tight, so a bad call fails early and clearly ----------
 
@@ -283,8 +286,24 @@ function createServer(): McpServer {
 // subscriptions/listen stream open on THIS handler (this copy of the Worker).
 const mcpHandler = createMcpHandler(createServer);
 
+// Better Auth, created once. It keeps no user data in memory: users,
+// sessions and tokens live in D1.
+const auth = createAuth(env);
+
 export default {
   fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+
+    // The sign-in server: /api/auth/* (sign-in, tokens, keys) and the
+    // /.well-known/* discovery documents AI apps read to find it.
+    if (pathname.startsWith("/api/auth/") || pathname.startsWith("/.well-known/")) {
+      return auth.handler(request);
+    }
+    // The two pages a person sees while connecting an AI app.
+    if (request.method === "GET" && pathname === "/sign-in") return signInPage();
+    if (request.method === "GET" && pathname === "/consent") return consentPage();
+
+    // Step 4 instruction 5 puts a token check in front of this.
     return mcpHandler(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
