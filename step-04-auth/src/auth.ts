@@ -25,6 +25,11 @@ export const AUTH_BASE_PATH = "/api/auth";
 export const ROLES = ["member", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
+// The MCP endpoint's own URL: the audience every token must be made for.
+export function mcpResourceUrl(env: Pick<AuthEnv, "BETTER_AUTH_URL">): string {
+  return `${new URL(env.BETTER_AUTH_URL).origin}/mcp`;
+}
+
 export function createAuth(env: AuthEnv) {
   // The server's public address, for example
   // https://learn-mcp-step-04.<you>.workers.dev (or http://localhost:5173 in dev).
@@ -103,7 +108,7 @@ export function createAuth(env: AuthEnv) {
       mcp({
         // The MCP server this auth server makes tokens for. Every token's
         // audience is this URL, and /mcp refuses tokens made for anything else.
-        resource: `${origin}/mcp`,
+        resource: mcpResourceUrl(env),
         // Our own small HTML pages (src/pages.ts).
         loginPage: "/sign-in",
         consentPage: "/consent",

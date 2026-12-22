@@ -1,5 +1,6 @@
 // Tests for the notes toolset. They run inside the real Workers runtime with
 // a local, empty KV namespace, so nothing touches your Cloudflare account.
+// From step 04 each call is made by a signed-in test user (test/helpers.ts).
 import { describe, expect, it } from "vitest";
 import { callTool, mcp } from "./helpers";
 
@@ -60,11 +61,18 @@ describe("notes tools", () => {
     const tools = Object.fromEntries(
       body.result.tools.map((t: { name: string; annotations: object }) => [t.name, t.annotations]),
     );
-    expect(Object.keys(tools).sort()).toEqual(["create_note", "delete_note", "get_note", "list_notes"]);
+    expect(Object.keys(tools).sort()).toEqual([
+      "create_note",
+      "delete_note",
+      "get_note",
+      "list_company_members",
+      "list_notes",
+    ]);
     expect(tools.list_notes).toMatchObject({ readOnlyHint: true });
     expect(tools.get_note).toMatchObject({ readOnlyHint: true });
     expect(tools.create_note).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(tools.delete_note).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(tools.list_company_members).toMatchObject({ readOnlyHint: true });
   });
 });
 
