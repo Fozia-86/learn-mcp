@@ -22,7 +22,7 @@ import {
 } from "./notes";
 import { createAuth, mcpResourceUrl } from "./auth";
 import { identityFrom, lookupRole } from "./identity";
-import { consentPage, signInPage } from "./pages";
+import { consentPage, signInPage, ssoSetupPage } from "./pages";
 
 // ---------- Schemas: inputs are tight, so a bad call fails early and clearly ----------
 
@@ -421,6 +421,8 @@ export default {
     // The two pages a person sees while connecting an AI app.
     if (request.method === "GET" && pathname === "/sign-in") return signInPage();
     if (request.method === "GET" && pathname === "/consent") return consentPage();
+    // Where a company admin links their identity provider (SSO).
+    if (request.method === "GET" && pathname === "/sso-setup") return ssoSetupPage(new URL(env.BETTER_AUTH_URL).origin);
 
     if (pathname === "/mcp") {
       // A browser's CORS preflight carries no token by design: let the MCP

@@ -8,6 +8,8 @@ import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
+import { sso } from "@better-auth/sso";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { fetchClientMetadata } from "./cimd-fetch";
 
 // The only parts of env that auth needs.
@@ -67,6 +69,21 @@ export function createAuth(env: AuthEnv) {
     // account. 12 characters is a sensible minimum for a client product.
     emailAndPassword: { enabled: true, minPasswordLength: 12 },
 
+    // Only a company's admin may link an identity provider, and only to
+    // their own company. The SSO plugin already checks "admin of that
+    // company" when organizationId is given, but it also accepts a provider
+    // with no company at all, which would let any signed-in user claim an
+    // email domain. So we refuse that case here.
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sso/register" && !ctx.body?.organizationId) {
+          throw new APIError("FORBIDDEN", {
+            message: "An identity provider must be linked to your company (organizationId), and only its admin can do that.",
+          });
+        }
+      }),
+    },
+
     databaseHooks: {
       session: {
         create: {
@@ -80,6 +97,32 @@ export function createAuth(env: AuthEnv) {
           before: async (session, ctx) => {
             if (!ctx) return;
             const db = ctx.context.adapter;
+
+            // 1. Signed in through a company's identity provider (SSO)? Then
+            // the session starts in THAT company. The provider row says which
+            // company it belongs to. The person joins as a "member": our own
+            // member table decides roles, never the identity provider.
+            // (The SSO plugin would also add them, but only after the session
+            // exists, which is too late to pick the session's company.)
+            const ssoOrgId = await ssoCompanyOf(db, session.userId);
+            if (ssoOrgId) {
+              const existing = await db.findOne({
+                model: "member",
+                where: [
+                  { field: "userId", value: session.userId },
+                  { field: "organizationId", value: ssoOrgId },
+                ],
+              });
+              if (!existing) {
+                await db.create({
+                  model: "member",
+                  data: { organizationId: ssoOrgId, userId: session.userId, role: "member", createdAt: new Date() },
+                });
+              }
+              return { data: { ...session, activeOrganizationId: ssoOrgId } };
+            }
+
+            // 2. Signed in with email and password.
             let membership = await db.findOne<{ organizationId: string }>({
               model: "member",
               where: [{ field: "userId", value: session.userId }],
@@ -159,8 +202,45 @@ export function createAuth(env: AuthEnv) {
         fetchClientMetadataResource: fetchClientMetadata,
         metadataProfile: "mcp-2026-07-28",
       }),
+
+      // sso(): "sign in with your company". A company admin links their
+      // identity provider (OIDC, such as Microsoft Entra ID or Okta; SAML
+      // works too) to their company, for their email domain. Their staff then
+      // sign in with their company account on our sign-in page, and the
+      // connector's OAuth flow carries on as before: our own consent page, and
+      // a token WE make for /mcp. SSO only answers "who is this?".
+      sso({
+        // Staff who sign in through a company's provider join that company
+        // as members. (Our session hook above adds them first.)
+        organizationProvisioning: { defaultRole: "member" },
+        // One provider per admin is enough for this step.
+        providersLimit: 1,
+        // Domain verification (a DNS TXT record proving the company owns the
+        // email domain) is off because test tenants such as
+        // <name>.onmicrosoft.com can't add DNS records. Turn it on for a real
+        // client, so one company can't claim another company's domain.
+        domainVerification: { enabled: false },
+      }),
     ],
   });
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+// The company linked to the identity provider this user signs in through,
+// or null if they don't use SSO. Reads Better Auth's account rows (one per
+// sign-in method) and the SSO plugin's ssoProvider table.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Better Auth's adapter type is internal
+async function ssoCompanyOf(db: any, userId: string): Promise<string | null> {
+  const accounts: { providerId: string }[] = await db.findMany({
+    model: "account",
+    where: [{ field: "userId", value: userId }],
+  });
+  const providerIds = accounts.map((a) => a.providerId).filter((id) => id !== "credential");
+  if (providerIds.length === 0) return null;
+  const providers: { organizationId?: string | null }[] = await db.findMany({
+    model: "ssoProvider",
+    where: [{ field: "providerId", value: providerIds, operator: "in" }],
+  });
+  return providers.find((p) => p.organizationId)?.organizationId ?? null;
+}

@@ -70,8 +70,38 @@ export function signInPage(): Response {
   <button id="submit" type="submit">Sign in</button>
 </form>
 <p><a href="#" id="toggle">New here? Create an account</a></p>
+<hr>
+<h2>Sign in with your company</h2>
+<p class="muted">If your company has set up single sign-on, enter your work email. You'll sign in on your company's own page.</p>
+<form id="sso-form">
+  <label>Work email <input id="sso-email" type="email" autocomplete="email" required></label>
+  <button type="submit">Continue with your company</button>
+</form>
 <p id="error" role="alert"></p>
 <script>
+// After the company's sign-in, come back to the same authorize request,
+// now signed in, so the OAuth flow carries on to our consent page.
+function resumeAuthorizeURL() {
+  const params = new URLSearchParams(location.search);
+  const named = new Set(params.getAll("ba_param"));
+  const out = new URLSearchParams();
+  for (const [key, value] of params) if (named.has(key)) out.append(key, value);
+  return "/api/auth/oauth2/authorize?" + out.toString();
+}
+document.getElementById("sso-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/auth/sign-in/sso", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email: document.getElementById("sso-email").value, callbackURL: resumeAuthorizeURL() }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || "No company sign-in is set up for that email.");
+    // data.url is the company's own sign-in page.
+    if (data.url) location.href = data.url;
+  } catch (error) { showError(error); }
+});
 let creating = false;
 document.getElementById("toggle").addEventListener("click", (event) => {
   event.preventDefault();
@@ -130,6 +160,119 @@ async function answer(accept) {
 }
 document.getElementById("allow").addEventListener("click", () => answer(true));
 document.getElementById("deny").addEventListener("click", () => answer(false));
+</script>`,
+  );
+}
+
+// A company admin links their identity provider here. Only an admin of the
+// company can save it (Better Auth checks, and so does our hook in auth.ts).
+// The client secret is typed here, in the admin's own browser, and goes
+// straight to our server: it never passes through a chat.
+export function ssoSetupPage(origin: string): Response {
+  return page(
+    "Set up company sign-in (SSO)",
+    `<h1>Set up company sign-in (SSO)</h1>
+<div id="signed-out" hidden>
+  <p>Sign in as your company's admin first.</p>
+  <form id="admin-form">
+    <label>Email <input id="admin-email" type="email" autocomplete="email" required></label>
+    <label>Password <input id="admin-password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+<div id="signed-in" hidden>
+  <p class="muted">Signed in as <strong id="who"></strong>. The provider will be linked to your current company. To change a saved provider (for example a new client secret), fill the form again with the same provider ID.</p>
+  <form id="sso-setup">
+    <label>Provider ID (letters, numbers and dashes) <input id="providerId" pattern="[a-z0-9-]{3,40}" required value="entra"></label>
+    <p class="muted">Redirect URI to add in your identity provider:<br><code id="callback"></code></p>
+    <label>Staff email domain (for example contoso.onmicrosoft.com) <input id="domain" required></label>
+    <fieldset>
+      <legend>Microsoft Entra ID: fill the addresses from your tenant ID</legend>
+      <label>Directory (tenant) ID <input id="tenant"></label>
+      <button type="button" id="fill-entra">Fill for Entra</button>
+    </fieldset>
+    <label>Issuer <input id="issuer" type="url" required></label>
+    <label>Authorization endpoint <input id="authorizationEndpoint" type="url" required></label>
+    <label>Token endpoint <input id="tokenEndpoint" type="url" required></label>
+    <label>Keys (JWKS) endpoint <input id="jwksEndpoint" type="url" required></label>
+    <label>Client ID <input id="clientId" required></label>
+    <label>Client secret: its <strong>Value</strong>, not its Secret ID <input id="clientSecret" type="password" autocomplete="off" required></label>
+    <label>Email claim (Entra test users often have none: use preferred_username) <input id="emailClaim" value="preferred_username"></label>
+    <button type="submit">Save provider</button>
+  </form>
+</div>
+<p id="done" role="status"></p>
+<p id="error" role="alert"></p>
+<script>
+const ORIGIN = ${JSON.stringify(origin)};
+const $ = (id) => document.getElementById(id);
+function showCallback() { $("callback").textContent = ORIGIN + "/api/auth/sso/callback/" + $("providerId").value; }
+let organizationId = null;
+async function load() {
+  const response = await fetch("/api/auth/get-session", { headers: { Accept: "application/json" } });
+  const data = response.ok ? await response.json() : null;
+  if (!data || !data.session) { $("signed-out").hidden = false; return; }
+  organizationId = data.session.activeOrganizationId;
+  $("who").textContent = data.user.email;
+  $("signed-in").hidden = false;
+  showCallback();
+}
+$("providerId").addEventListener("input", showCallback);
+$("fill-entra").addEventListener("click", () => {
+  const t = encodeURIComponent($("tenant").value.trim());
+  $("issuer").value = "https://login.microsoftonline.com/" + t + "/v2.0";
+  $("authorizationEndpoint").value = "https://login.microsoftonline.com/" + t + "/oauth2/v2.0/authorize";
+  $("tokenEndpoint").value = "https://login.microsoftonline.com/" + t + "/oauth2/v2.0/token";
+  $("jwksEndpoint").value = "https://login.microsoftonline.com/" + t + "/discovery/v2.0/keys";
+});
+$("admin-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const response = await fetch("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ email: $("admin-email").value, password: $("admin-password").value }),
+  });
+  if (!response.ok) { $("error").textContent = "Sign-in failed."; return; }
+  location.reload();
+});
+$("sso-setup").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("error").textContent = ""; $("done").textContent = "";
+  const emailClaim = $("emailClaim").value.trim();
+  const provider = {
+      providerId: $("providerId").value,
+      issuer: $("issuer").value,
+      domain: $("domain").value.trim().toLowerCase(),
+      oidcConfig: {
+        clientId: $("clientId").value.trim(),
+        clientSecret: $("clientSecret").value,
+        skipDiscovery: true,
+        authorizationEndpoint: $("authorizationEndpoint").value,
+        tokenEndpoint: $("tokenEndpoint").value,
+        jwksEndpoint: $("jwksEndpoint").value,
+        tokenEndpointAuthentication: "client_secret_post",
+        scopes: ["openid", "email", "profile"],
+        ...(emailClaim ? { mapping: { email: emailClaim } } : {}),
+      },
+  };
+  const send = (path, body) => fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  // Already saved? Update it (for example with a new client secret).
+  // Not found (404)? Register it for this company.
+  let response = await send("/api/auth/sso/update-provider", provider);
+  let updated = response.ok;
+  if (response.status === 404) {
+    response = await send("/api/auth/sso/register", { ...provider, organizationId });
+  }
+  const data = await response.json().catch(() => ({}));
+  $("clientSecret").value = "";
+  if (!response.ok) { $("error").textContent = data.message || "Saving failed (" + response.status + ")."; return; }
+  $("done").textContent = (updated ? "Updated." : "Saved.") + " Staff with @" + $("domain").value + " emails can now use 'Sign in with your company'.";
+});
+load();
 </script>`,
   );
 }
