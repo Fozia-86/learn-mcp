@@ -101,13 +101,27 @@ export function consentPage(): Response {
     "Allow access to your notes?",
     `<h1>Allow access to your notes?</h1>
 <p><strong id="client"></strong> wants to use Stockroom notes as you: read, save and delete your notes in your company.</p>
-<p class="muted">Requested: <span id="scope"></span></p>
+<p>After you answer, you go back to <strong id="redirect"></strong>. If you don't recognise that address, click Deny.</p>
+<p class="muted">App ID: <span id="client-id"></span><br>Requested: <span id="scope"></span></p>
 <button id="allow">Allow</button> <button id="deny">Deny</button>
 <p id="error" role="alert"></p>
 <script>
 const query = new URLSearchParams(location.search);
-document.getElementById("client").textContent = query.get("client_id") || "An AI app";
+const clientId = query.get("client_id") || "";
+// Show where the browser will be sent back to, so a look-alike app with
+// someone else's address is easy to spot. (Better Auth has already checked
+// it is one of the app's registered addresses.)
+let redirectHost = "(unknown)";
+try { redirectHost = new URL(query.get("redirect_uri") || "").host; } catch {}
+document.getElementById("redirect").textContent = redirectHost;
+document.getElementById("client-id").textContent = clientId || "(none)";
 document.getElementById("scope").textContent = query.get("scope") || "(none)";
+// The app's registered name, not one taken from the address bar.
+document.getElementById("client").textContent = "An AI app";
+fetch("/api/auth/oauth2/public-client?" + new URLSearchParams({ client_id: clientId }), { credentials: "same-origin" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((c) => { if (c && c.client_name) document.getElementById("client").textContent = c.client_name; })
+  .catch(() => {});
 async function answer(accept) {
   try {
     const data = await post("/api/auth/oauth2/consent", { accept });

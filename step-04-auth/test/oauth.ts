@@ -5,18 +5,18 @@
 import { exports } from "cloudflare:workers";
 
 export const BASE = "http://localhost";
-const REDIRECT_URI = "https://client.example/callback";
+export const REDIRECT_URI = "https://client.example/callback";
 
-function send(path: string, init: RequestInit = {}) {
+export function send(path: string, init: RequestInit = {}) {
   return exports.default.fetch(new Request(BASE + path, { redirect: "manual", ...init }));
 }
 
-function base64url(bytes: ArrayBuffer | Uint8Array): string {
+export function base64url(bytes: ArrayBuffer | Uint8Array): string {
   const array = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   return btoa(String.fromCharCode(...array)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function ok(response: Response, step: string) {
+export async function ok(response: Response, step: string) {
   if (!response.ok) throw new Error(`${step} failed: ${response.status} ${await response.text()}`);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose JSON from the auth server
   return (await response.json()) as any;
@@ -29,7 +29,10 @@ export interface SignedIn {
   email: string;
 }
 
-export async function signUpAndConnect(name: string): Promise<SignedIn> {
+// resource: the server the token is for. Claude and ChatGPT send our /mcp
+// URL; a test passes another value (or null for none) to get a token that
+// is NOT made for /mcp.
+export async function signUpAndConnect(name: string, resource: string | null = `${BASE}/mcp`): Promise<SignedIn> {
   // 1. The AI app registers itself (DCR fallback).
   const client = await ok(
     await send("/api/auth/oauth2/register", {
@@ -63,7 +66,7 @@ export async function signUpAndConnect(name: string): Promise<SignedIn> {
         code_challenge: challenge,
         code_challenge_method: "S256",
         state: "test",
-        resource: `${BASE}/mcp`,
+        ...(resource ? { resource } : {}),
       }),
     { headers: { Cookie: cookie } },
   );
@@ -91,11 +94,13 @@ export async function signUpAndConnect(name: string): Promise<SignedIn> {
         redirect_uri: REDIRECT_URI,
         client_id: client.client_id,
         code_verifier: verifier,
-        resource: `${BASE}/mcp`,
+        ...(resource ? { resource } : {}),
       }),
     }),
     "token",
   );
-  const claims = JSON.parse(atob(tokens.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  // A token made for a resource is a JWT we can read; one without is opaque.
+  const parts = String(tokens.access_token).split(".");
+  const claims = parts.length === 3 ? JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))) : {};
   return { token: tokens.access_token, userId: user.user.id, orgId: claims.org_id, email };
 }

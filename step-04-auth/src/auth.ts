@@ -30,6 +30,22 @@ export function mcpResourceUrl(env: Pick<AuthEnv, "BETTER_AUTH_URL">): string {
   return `${new URL(env.BETTER_AUTH_URL).origin}/mcp`;
 }
 
+// The placeholder in .dev.vars.example. A server running with it (or with
+// a short secret) could have its sessions and sign-in steps forged.
+const PLACEHOLDER_SECRET = "replace-with-a-long-random-secret";
+const MIN_SECRET_LENGTH = 32;
+
+// Refuse to start with a missing, short or copied-placeholder secret, so a
+// forgotten secret fails loudly instead of quietly making sign-in unsafe.
+export function checkSecret(secret: string | undefined): string {
+  if (!secret || secret === PLACEHOLDER_SECRET || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `BETTER_AUTH_SECRET must be a random value of at least ${MIN_SECRET_LENGTH} characters (see .dev.vars.example).`,
+    );
+  }
+  return secret;
+}
+
 export function createAuth(env: AuthEnv) {
   // The server's public address, for example
   // https://learn-mcp-step-04.<you>.workers.dev (or http://localhost:5173 in dev).
@@ -43,7 +59,7 @@ export function createAuth(env: AuthEnv) {
     basePath: AUTH_BASE_PATH,
     // Signs cookies, sessions and the oauth_query that travels through the
     // sign-in and consent pages. A Worker secret, never in code (.dev.vars locally).
-    secret: env.BETTER_AUTH_SECRET,
+    secret: checkSecret(env.BETTER_AUTH_SECRET),
     // Cloudflare D1, passed straight in: Better Auth has a built-in D1 dialect.
     // D1 holds auth data only; the notes stay in Workers KV.
     database: env.AUTH_DB,
