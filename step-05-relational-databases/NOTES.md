@@ -26,6 +26,12 @@ Hours: in class ___ · at home ___ · total ___
 - `src/db.ts` opens one connection for each piece of work with `pg`, logs a dropped connection, and always closes it.
 - `npm run db:migrate` applies `db/migrations/*.sql` in order and records them in `schema_migrations`.
 - `npm run db:seed -- --org <id>` copies the demo company's sales into my own company.
+- `src/sales.ts` has three read-only tools:
+  - `describe_schema`: the tables, columns and keys, read from the database itself.
+  - `answer_business_question`: ten named questions, each a fixed query. The model picks a name and dates; it never sends SQL.
+  - `compare_designs`: one question against the old sheet and the clean tables, with the faults that make them differ.
+- The company in every query comes from the sign-in token, never from the model. The queries run in a `READ ONLY` transaction, so Postgres refuses any change.
+- I removed the notes tools of steps 2 to 4 and their KV binding. `list_company_members` stays.
 - `npm test` makes its own Neon branch, applies every migration from zero, runs the tests and deletes the branch.
 
 ## Normalization walkthrough

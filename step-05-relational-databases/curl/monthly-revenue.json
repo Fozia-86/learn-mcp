@@ -1,10 +1,10 @@
 {
   "jsonrpc": "2.0",
-  "id": 2,
+  "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "create_note",
-    "arguments": { "title": "Call with Sara at Multan Mart", "body": "Wants a demo next week", "kind": "call" },
+    "name": "answer_business_question",
+    "arguments": { "question": "monthly_revenue" },
     "_meta": {
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
       "io.modelcontextprotocol/clientCapabilities": {}

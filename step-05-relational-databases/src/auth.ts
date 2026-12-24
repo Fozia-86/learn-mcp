@@ -63,7 +63,7 @@ export function createAuth(env: AuthEnv) {
     // sign-in and consent pages. A Worker secret, never in code (.dev.vars locally).
     secret: checkSecret(env.BETTER_AUTH_SECRET),
     // Cloudflare D1, passed straight in: Better Auth has a built-in D1 dialect.
-    // D1 holds auth data only; the notes stay in Workers KV.
+    // D1 holds auth data only; the sales data is in Neon.
     database: env.AUTH_DB,
     // Plan choice: email and password sign-in, built in and needing no other
     // account. 12 characters is a sensible minimum for a client product.

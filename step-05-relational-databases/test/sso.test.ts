@@ -212,7 +212,7 @@ describe("company sign-in (SSO)", () => {
       .bind(claims.sub, orgId)
       .first<{ role: string }>();
     expect(row?.role).toBe("member");
-    const list = await callTool("list_notes", {}, tokens.access_token);
+    const list = await callTool("describe_schema", {}, tokens.access_token);
     expect(list.isError).toBeFalsy();
     const members = await callTool("list_company_members", {}, tokens.access_token);
     expect(members.isError).toBe(true);

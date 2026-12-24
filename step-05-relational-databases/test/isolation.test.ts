@@ -1,38 +1,9 @@
-// Step 04 instruction 6: each user reaches only their own notes, and the
-// admin-only tool refuses members.
+// Step 04 instruction 6: the admin-only tool refuses members. (That sales data
+// stays inside one company is tested in sales.test.ts.)
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { callTool } from "./helpers";
 import { signUpAndConnect } from "./oauth";
-
-describe("per-user notes", () => {
-  it("one user can't read, list or delete another user's note, even with its ID", async () => {
-    const ali = await signUpAndConnect("Ali");
-    const sara = await signUpAndConnect("Sara");
-
-    const created = await callTool(
-      "create_note",
-      { title: "Ali's private note", body: "Discount for Karachi Foods", kind: "general" },
-      ali.token,
-    );
-    const id = created.structuredContent.note.id as string;
-
-    // Sara knows the ID, but her key prefix is her own company and user.
-    const read = await callTool("get_note", { id }, sara.token);
-    expect(read.isError).toBe(true);
-
-    const list = await callTool("list_notes", {}, sara.token);
-    expect(list.structuredContent.notes.map((n: { id: string }) => n.id)).not.toContain(id);
-
-    const deleted = await callTool("delete_note", { id }, sara.token);
-    expect(deleted.isError).toBe(true);
-
-    // Ali's note is untouched, and stored under his company and user.
-    const mine = await callTool("get_note", { id }, ali.token);
-    expect(mine.structuredContent.note.title).toBe("Ali's private note");
-    expect(await env.NOTES.get(`org:${ali.orgId}:user:${ali.userId}:note:${id}`)).not.toBeNull();
-  });
-});
 
 describe("list_company_members (admins only)", () => {
   it("lets an admin see their company's members", async () => {

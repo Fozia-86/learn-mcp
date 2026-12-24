@@ -2,7 +2,7 @@
 // It replaces wrangler.jsonc, and it is TypeScript, so a typo is a type error.
 import { bindings, defineConfig } from "cf/config";
 // Importing the entry point (cf reads only its path) lets cf work out the
-// Worker's types, such as env.NOTES and the exports the tests call.
+// Worker's types, such as env.AUTH_DB and the exports the tests call.
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig(({ mode }) => ({
@@ -14,10 +14,6 @@ export default defineConfig(({ mode }) => ({
     entrypoint,
     observability: { enabled: true },
     env: {
-      // Workers KV, copied from step 04 so the notes tools and their tests still
-      // run while we build. Sales data in Neon replaces them, and this binding is
-      // removed before the first deploy, so the id is a placeholder on purpose.
-      NOTES: bindings.kv({ id: "00000000000000000000000000000000" }),
       // Cloudflare D1: the sign-in database (users, sessions, companies and
       // the AI apps that connected). Used only for auth data.
       // This step has its own database, learn-mcp-step-05-auth. The code

@@ -60,9 +60,9 @@ function page(title: string, body: string): Response {
 
 export function signInPage(): Response {
   return page(
-    "Sign in to Stockroom notes",
-    `<h1>Sign in to Stockroom notes</h1>
-<p class="muted">An AI app wants to use your notes. Sign in, or create an account, to continue.</p>
+    "Sign in to Stockroom sales",
+    `<h1>Sign in to Stockroom sales</h1>
+<p class="muted">An AI app wants to read your company's sales data. Sign in, or create an account, to continue.</p>
 <form id="form">
   <label id="name-label" hidden>Your name <input id="name" autocomplete="name"></label>
   <label>Email <input id="email" type="email" autocomplete="email" required></label>
@@ -128,9 +128,9 @@ document.getElementById("form").addEventListener("submit", async (event) => {
 
 export function consentPage(): Response {
   return page(
-    "Allow access to your notes?",
-    `<h1>Allow access to your notes?</h1>
-<p><strong id="client"></strong> wants to use Stockroom notes as you: read, save and delete your notes in your company.</p>
+    "Allow access to your sales data?",
+    `<h1>Allow access to your sales data?</h1>
+<p><strong id="client"></strong> wants to use Stockroom sales as you: read your company's sales data and, if you are an admin, its member list. It can't change anything.</p>
 <p>After you answer, you go back to <strong id="redirect"></strong>. If you don't recognise that address, click Deny.</p>
 <p class="muted">App ID: <span id="client-id"></span><br>Requested: <span id="scope"></span></p>
 <button id="allow">Allow</button> <button id="deny">Deny</button>

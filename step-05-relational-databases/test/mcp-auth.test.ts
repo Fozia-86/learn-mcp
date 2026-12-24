@@ -20,7 +20,7 @@ describe("the /mcp door", () => {
 
   it("lists the tools for a signed-in user", async () => {
     const body = await mcp("tools/list");
-    expect(body.result.tools.map((t: { name: string }) => t.name)).toContain("list_notes");
+    expect(body.result.tools.map((t: { name: string }) => t.name)).toContain("describe_schema");
   });
 
   it("re-checks membership on every request: a removed member gets 403 at once", async () => {
