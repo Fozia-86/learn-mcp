@@ -32,6 +32,10 @@ export default defineConfig(({ mode }) => ({
       // Signs sessions and the sign-in pages' query. A secret: set it with
       // cf workers secrets update BETTER_AUTH_SECRET, and in .dev.vars locally.
       BETTER_AUTH_SECRET: bindings.secret(),
+      // Neon Postgres, the business database: its connection string holds a
+      // password, so it is a secret too. The deployed Worker uses the step-05
+      // branch; .dev.vars points at step-05-dev. Step 6 replaces it with Hyperdrive.
+      DATABASE_URL: bindings.secret(),
     },
   },
 }));

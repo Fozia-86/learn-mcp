@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "cloudflare.config.ts", ".cloudflare/types"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "cloudflare.config.ts", ".cloudflare/types"]
 }

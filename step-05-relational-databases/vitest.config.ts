@@ -11,7 +11,7 @@ export default defineConfig(async () => {
 
   return {
     plugins: [
-      cloudflareTest({
+      cloudflareTest(({ inject }) => ({
         config: true,
         miniflare: {
           // Test-only values, so the tests don't need your .dev.vars.
@@ -20,11 +20,14 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             BETTER_AUTH_SECRET: "test-only-secret-at-least-32-characters-long",
             BETTER_AUTH_URL: "http://localhost",
+            // The database that test/neon-setup.ts made for this run.
+            DATABASE_URL: inject("databaseUrl"),
           },
         },
-      }),
+      })),
     ],
     test: {
+      globalSetup: ["./test/neon-setup.ts"],
       setupFiles: ["./test/apply-migrations.ts"],
       // The first test in each file also starts the Workers runtime and loads
       // the server, which took over 4 seconds on a Windows PC (Vitest's default
