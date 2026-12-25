@@ -1,6 +1,6 @@
 # Step 05 notes: Relational Databases and Normal Forms with Neon
 
-Live server: (not deployed yet: added in instruction 7)
+Live server: https://learn-mcp-step-05.fozia-dev.workers.dev/mcp
 Route: Semester edition / On my own / FDE Hackathon   (keep one)
 Hours: in class ___ · at home ___ · total ___
 
