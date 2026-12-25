@@ -1,8 +1,8 @@
 # Step 05 notes: Relational Databases and Normal Forms with Neon
 
 Live server: https://learn-mcp-step-05.fozia-dev.workers.dev/mcp
-Route: Semester edition / On my own / FDE Hackathon   (keep one)
-Hours: in class ___ · at home ___ · total ___
+Route: Semester edition
+Hours: total about 8, partly in class and partly at home
 
 > Draft set up with Claude. I will rewrite the parts I need to explain in my own words before I commit. The practice answers and the reflection are mine.
 
@@ -114,14 +114,17 @@ erDiagram
 
 ## My decisions
 
-- (mine to write: what I chose, changed or refused, and why)
+- **Two Neon branches.** I practised on `step-05-dev` first, so that if I made a mistake I could learn from it there. Then I ran the same migrations on the real branch, `step-05`.
+- **No SQL from Claude.** Claude could write SQL its own way, which might not match our rules or might have mistakes. So we gave it a list of 10 questions to choose from instead.
 
 ## Practice
 
-Practice:
+Practice: 1 C, 2 B, 3 B, 4 C, 5 A, 6 C, 7 C, 8 D, 9 A, 10 C, 11 D, 12 C, 13 B, 14 B, 15 A
+
+Score: 11 of 15, answered with Claude explaining the concept before most questions. Missed 2, 3, 4 and 7.
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: How to start from `WHERE`: I look at what I was given, find its column and put it in `WHERE`, and in `SELECT` I put what I want. This became clear today. The seed script was easy to understand.
+- What was hard, and how I got past it: 3NF was hard, and so was how and why a junction table is made. The hardest part was `SELECT` and `WHERE`, because I kept mixing them up. Checking which column my value is in made it clearer. I still can't write a query in the SQL Editor on my own.
+- What I will learn next on my own: I will practise writing SQL code, and learn more Claude concepts. Reading and understanding exam questions is hard for me, but once I get the logic I can answer well, so I will practise that too.
