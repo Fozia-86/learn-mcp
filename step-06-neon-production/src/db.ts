@@ -3,8 +3,9 @@
 import { Client } from "pg";
 
 // Open a connection, do the work, and always close it. A Worker can't keep a
-// connection for the next request, so each piece of work gets its own. (Instruction 3
-// adds Hyperdrive, which keeps connections ready so that opening one is quick.)
+// connection for the next request, so each piece of work gets its own. Online that
+// is quick: the string points at Hyperdrive, which lends one of the connections it
+// keeps open to Neon, and "closing" here only hands it back to that pool.
 export async function withDb<T>(databaseUrl: string, work: (db: Client) => Promise<T>): Promise<T> {
   const db = new Client({ connectionString: databaseUrl, connectionTimeoutMillis: 10_000 });
   // If Neon drops the connection, pg emits an "error" event. With no listener

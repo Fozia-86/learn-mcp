@@ -28,10 +28,12 @@ export default defineConfig(({ mode }) => ({
       // Signs sessions and the sign-in pages' query. A secret: set it with
       // cf workers secrets update BETTER_AUTH_SECRET, and in .dev.vars locally.
       BETTER_AUTH_SECRET: bindings.secret(),
-      // Neon Postgres, the business database: its connection string holds a
-      // password, so it is a secret too. The deployed Worker uses the step-06
-      // branch; .dev.vars points at step-06-dev. Instruction 3 replaces it with Hyperdrive.
-      DATABASE_URL: bindings.secret(),
+      // Neon Postgres, the business database, reached through Hyperdrive, which
+      // keeps connections open and lends one to each request. The Hyperdrive
+      // config at Cloudflare holds the connector role's password, so this Worker
+      // needs no database secret. The id is not a secret. Locally, cf dev connects
+      // straight to the dev branch with the string in .env (see .env.example).
+      HYPERDRIVE: bindings.hyperdrive({ id: "00000000000000000000000000000000" }),
     },
   },
 }));

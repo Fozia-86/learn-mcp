@@ -24,7 +24,7 @@ beforeAll(async () => {
   ali = await signUpAndConnect("Ali");
   sara = await signUpAndConnect("Sara");
   hina = await signUpAndConnect("Hina");
-  await withDb(env.DATABASE_URL, async (db) => {
+  await withDb(env.TEST_OWNER_URL, async (db) => {
     await seedCompany(db, ali.orgId);
     await db.query("INSERT INTO customers VALUES ($1, 1, 'Sara Only Shop', 'only@example.com', 'Quetta')", [sara.orgId]);
     await db.query("INSERT INTO categories VALUES ($1, 1, 'Toys')", [sara.orgId]);
@@ -163,15 +163,15 @@ describe("compare_designs", () => {
 describe("when Neon doesn't answer", () => {
   it("gives a clear error with no database details", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const original = env.DATABASE_URL;
+    const original = env.HYPERDRIVE;
     try {
-      (env as { DATABASE_URL: string }).DATABASE_URL = "postgres://nobody:hidden-password@127.0.0.1:1/none";
+      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = { connectionString: "postgres://nobody:hidden-password@127.0.0.1:1/none" };
       const result = await callTool("describe_schema", {}, ali.token);
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result)).not.toMatch(/127\.0\.0\.1|hidden-password|ECONN/);
       expect(JSON.stringify(log.mock.calls)).not.toContain("hidden-password");
     } finally {
-      (env as { DATABASE_URL: string }).DATABASE_URL = original;
+      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = original;
       log.mockRestore();
     }
   });

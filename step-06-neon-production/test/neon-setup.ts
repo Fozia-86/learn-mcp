@@ -8,11 +8,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { Client } from "pg";
 import type { TestProject } from "vitest/node";
+import { setConnectorPassword } from "../scripts/connector-password.ts";
 import { runMigrations } from "../scripts/migrate.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
-    databaseUrl: string;
+    ownerUrl: string;
   }
 }
 
@@ -53,7 +54,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
     const url = new URL(serverUrl);
     url.pathname = `/${name}`;
     await runMigrations(url.href);
-    project.provide("databaseUrl", url.href);
+    project.provide("ownerUrl", url.href);
+    // The tools connect as the connector role. The HYPERDRIVE binding reads its
+    // local database from this variable. The password exists only in this test run.
+    process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = await setConnectorPassword(url.href);
   } catch (error) {
     await cleanUp();
     throw error;

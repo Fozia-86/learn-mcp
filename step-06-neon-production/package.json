@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "cf workers types && tsc",
     "db:migrate": "node scripts/migrate.ts",
-    "db:seed": "node scripts/seed.ts"
+    "db:seed": "node scripts/seed.ts",
+    "db:connector": "node scripts/connector-password.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.31",

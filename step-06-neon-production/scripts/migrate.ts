@@ -1,6 +1,6 @@
 // The migration runner: applies db/migrations/*.sql in number order, each file
 // once, and records which ones ran. Run it with:
-//   npm run db:migrate                          (DATABASE_URL from .dev.vars: your dev branch)
+//   npm run db:migrate                          (DATABASE_URL from .env.owner: your dev branch)
 //   npm run db:migrate -- --env-file <path>     (DATABASE_URL from another file)
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -67,6 +67,17 @@ export async function runMigrations(databaseUrl: string, dir = MIGRATIONS_DIR): 
   }
 }
 
+// The value after a flag, such as --env-file <path>, or undefined without the flag.
+export function option(name: string): string | undefined {
+  const at = process.argv.indexOf(name);
+  if (at === -1) return undefined;
+  const value = process.argv[at + 1];
+  if (!value) throw new Error(`${name} needs a value after it`);
+  return value;
+}
+
+// The owner role's connection string. Only these scripts use it: the Worker
+// connects as sales_connector and never sees it.
 // Read DATABASE_URL from a file, so it never appears in a command or a chat.
 export function databaseUrlFrom(envFile: string): string {
   const url = parseEnv(readFileSync(envFile, "utf8")).DATABASE_URL;
@@ -77,10 +88,7 @@ export function databaseUrlFrom(envFile: string): string {
 // Runs only from the command line, not when the tests import this file.
 if (import.meta.main) {
   try {
-    const flag = process.argv.indexOf("--env-file");
-    const envFile = flag === -1 ? ".dev.vars" : process.argv[flag + 1];
-    if (!envFile) throw new Error("--env-file needs a path after it");
-    const url = databaseUrlFrom(envFile);
+    const url = databaseUrlFrom(option("--env-file") ?? ".env.owner");
     // The host names the Neon branch. It holds no password, so it is safe to show.
     console.log(`Database: ${new URL(url).hostname}`);
     const { applied, skipped } = await runMigrations(url);

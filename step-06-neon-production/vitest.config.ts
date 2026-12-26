@@ -20,8 +20,8 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             BETTER_AUTH_SECRET: "test-only-secret-at-least-32-characters-long",
             BETTER_AUTH_URL: "http://localhost",
-            // The database that test/neon-setup.ts made for this run.
-            DATABASE_URL: inject("databaseUrl"),
+            // The database that test/neon-setup.ts made for this run, as its owner.
+            TEST_OWNER_URL: inject("ownerUrl"),
           },
         },
       })),

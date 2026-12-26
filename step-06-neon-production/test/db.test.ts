@@ -5,19 +5,19 @@ import { withDb } from "../src/db";
 
 describe("withDb", () => {
   it("runs a query with a parameter", async () => {
-    const rows = await withDb(env.DATABASE_URL, async (db) => (await db.query("SELECT $1::int + 1 AS answer", [1])).rows);
+    const rows = await withDb(env.TEST_OWNER_URL, async (db) => (await db.query("SELECT $1::int + 1 AS answer", [1])).rows);
     expect(rows).toEqual([{ answer: 2 }]);
   });
 
   it("reports wrong SQL, which a mock would not", async () => {
-    await expect(withDb(env.DATABASE_URL, (db) => db.query("SELECT name FROM custmers"))).rejects.toThrow(
+    await expect(withDb(env.TEST_OWNER_URL, (db) => db.query("SELECT name FROM custmers"))).rejects.toThrow(
       'relation "custmers" does not exist',
     );
   });
 
   it("logs a dropped connection instead of crashing", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await withDb(env.DATABASE_URL, async (db) => {
+    await withDb(env.TEST_OWNER_URL, async (db) => {
       db.emit("error", new Error("connection dropped"));
     });
     expect(log).toHaveBeenCalledWith("Neon connection error:", "connection dropped");
@@ -26,7 +26,7 @@ describe("withDb", () => {
 
   it("runs on a database that has the migrations table", async () => {
     const rows = await withDb(
-      env.DATABASE_URL,
+      env.TEST_OWNER_URL,
       async (db) =>
         (
           await db.query(

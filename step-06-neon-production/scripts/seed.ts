@@ -3,17 +3,12 @@
 //   npm run db:seed -- --org <your company's ID> --env-file <path>
 import { Client } from "pg";
 import { seedCompany } from "../db/seed-company.ts";
-import { databaseUrlFrom } from "./migrate.ts";
-
-function option(name: string): string | undefined {
-  const at = process.argv.indexOf(name);
-  return at === -1 ? undefined : process.argv[at + 1];
-}
+import { databaseUrlFrom, option } from "./migrate.ts";
 
 try {
   const orgId = option("--org");
   if (!orgId) throw new Error("Add your company's ID: npm run db:seed -- --org <id>");
-  const url = databaseUrlFrom(option("--env-file") ?? ".dev.vars");
+  const url = databaseUrlFrom(option("--env-file") ?? ".env.owner");
   console.log(`Database: ${new URL(url).hostname}`);
   const db = new Client({ connectionString: url });
   db.on("error", (error) => console.error("Neon connection error:", error.message));

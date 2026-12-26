@@ -182,7 +182,7 @@ const CompareOutput = z.object({
 // Read-only at the database too: in this transaction Postgres itself refuses
 // any INSERT, UPDATE or DELETE, even if a query here were changed by mistake.
 function readSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
-  return withDb(env.DATABASE_URL, async (db) => {
+  return withDb(env.HYPERDRIVE.connectionString, async (db) => {
     await db.query("BEGIN TRANSACTION READ ONLY");
     const result = await work(db);
     await db.query("COMMIT");

@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { withDb } from "../src/db";
 
-const query = (sql: string) => withDb(env.DATABASE_URL, async (db) => (await db.query(sql)).rows);
+const query = (sql: string) => withDb(env.TEST_OWNER_URL, async (db) => (await db.query(sql)).rows);
 
 describe("staging.flat_sales", () => {
   it("has a year of order lines", async () => {
