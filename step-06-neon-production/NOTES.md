@@ -2,9 +2,9 @@
 
 Live server: https://learn-mcp-step-06.fozia-dev.workers.dev/mcp
 Route: Semester edition
-Hours: 
+Hours: in class 0 · at home about 8 · total about 8
 
-> Draft set up with Claude. I will rewrite the parts I need to explain in my own words before I commit. The practice answers and the reflection are mine.
+> Notes set up with Claude. The practice answers are mine. I gave my reflection in Roman Urdu, and Claude translated it into English.
 
 ## Quick revision
 
@@ -48,14 +48,16 @@ Two locks keep the companies apart: the policy in the database, and `WHERE org_i
 
 ## My decisions
 
-- 
+- **Claude asks before it writes.** In my first test, Claude recorded an order without asking me. I changed the connector's setting so that `create_order` needs my approval each time.
 
 ## Practice
 
-Practice: 
+Practice: 1 B, 2 C, 3 A, 4 D, 5 B, 6 A, 7 D, 8 C, 9 C, 10 B, 11 A, 12 D, 13 D, 14 B, 15 C
+
+Score: 15 of 15, answered with Claude explaining the concept before each question. I was unsure on 2 and 13 and asked for a second explanation first.
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: New terms, and how a tool's permissions work. I understood the cursor and some of its code: we set 20 rows for one page, and then it gives the next page. `WITH CHECK` decides what we may put in. The data matrix tests that. `FORCE` makes the rules the same for the owner too. The query check finds even a hidden bug.
+- What was hard, and how I got past it: The security part is still not fully clear to me. When I learn a concept in Roman Urdu I understand it, but understanding the statements in English is hard.
+- What I will learn next on my own: To understand statements in English, because the Claude exam and the bootcamp exam are both in English.
