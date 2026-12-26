@@ -1,11 +1,12 @@
-// The order tools: list_orders returns one page of orders at a time, and
-// get_sales_summary returns totals. Both keep the answer small, because a long
-// answer fills the model's context and buries the user's question.
+// The order tools: list_orders returns one page of orders at a time,
+// get_sales_summary returns totals, and create_order records a new order. The
+// answers stay small, because a long one fills the model's context and buries
+// the user's question.
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
 import type { Identity } from "./identity";
-import { databaseError, Day, hasSales, NO_SALES, QUESTIONS, READ_ONLY, readSales, Row, toolError } from "./sales";
+import { databaseError, Day, hasSales, NO_SALES, QUESTIONS, READ_ONLY, readSales, Row, toolError, writeSales } from "./sales";
 
 // ---------- The cursor: a bookmark ----------
 // It remembers the last order on the page: its date and its number. The next page
@@ -139,6 +140,89 @@ async function summarize(db: Client, orgId: string, input: z.infer<typeof Summar
   };
 }
 
+// ---------- create_order ----------
+
+const CreateOrderInput = z.object({
+  customer: z.string().trim().min(1).max(80).describe("The customer's full name, as list_orders shows it"),
+  items: z
+    .array(
+      z.object({
+        product: z.string().trim().min(1).max(80).describe("The product's full name, for example Honey 500g"),
+        quantity: z.number().int("Quantity must be a whole number").min(1, "Quantity must be at least 1").max(10_000),
+      }),
+    )
+    .min(1, "An order needs at least one product")
+    .max(20)
+    .refine(
+      (items) => new Set(items.map((item) => item.product.toLowerCase())).size === items.length,
+      "List each product once, and put the full amount in its quantity",
+    )
+    .describe("What was ordered. Each product once. There is no price: the server uses today's price"),
+});
+
+const CreateOrderOutput = z.object({
+  currency: z.literal("PKR"),
+  order_id: z.number(),
+  order_date: z.string(),
+  customer: z.string(),
+  items: z.array(z.object({ product: z.string(), quantity: z.number(), unit_price: z.number() })),
+  total: z.number(),
+});
+
+// A mistake in the request that the model can put right. Its message is written
+// for the model, so it is safe to show. Throwing it also rolls the order back.
+class RequestError extends Error {}
+
+async function createOrder(db: Client, orgId: string, input: z.infer<typeof CreateOrderInput>) {
+  const customers = await db.query<{ customer_id: number; name: string }>(
+    "SELECT customer_id, name FROM customers WHERE org_id = $1 AND lower(name) = lower($2)",
+    [orgId, input.customer],
+  );
+  if (customers.rows.length === 0) {
+    throw new RequestError(`No customer is called "${input.customer}". Use list_orders to find the exact name, or ask the user.`);
+  }
+  if (customers.rows.length > 1) {
+    throw new RequestError(`More than one customer is called "${input.customer}", so the order can't be recorded safely. Tell the user.`);
+  }
+  const customer = customers.rows[0];
+
+  // The header first: its number links the lines to it. The day is the day in
+  // Pakistan, where Stockroom's customers are, not the server's own (UTC).
+  const { rows: headers } = await db.query<{ order_id: number; order_date: string }>(
+    `INSERT INTO orders (org_id, customer_id, order_date)
+     VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Karachi')::date)
+     RETURNING order_id, order_date::text AS order_date`,
+    [orgId, customer.customer_id],
+  );
+  const order = headers[0];
+
+  const items: z.infer<typeof CreateOrderOutput>["items"] = [];
+  for (const { product, quantity } of input.items) {
+    // Postgres copies today's price from products into unit_price itself, so a
+    // price can never come from the model. No such product: no row is inserted.
+    const { rows } = await db.query<{ product: string; unit_price: number }>(
+      `WITH p AS (SELECT product_id, name, price FROM products WHERE org_id = $1 AND lower(name) = lower($3)),
+            line AS (INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price)
+                     SELECT $1, $2, product_id, $4, price FROM p
+                     RETURNING unit_price)
+       SELECT p.name AS product, line.unit_price FROM p, line`,
+      [orgId, order.order_id, product, quantity],
+    );
+    if (rows.length !== 1) {
+      const all = await db.query<{ name: string }>("SELECT name FROM products WHERE org_id = $1 ORDER BY name LIMIT 30", [orgId]);
+      throw new RequestError(`No product is called "${product}", so nothing was saved. The products are: ${all.rows.map((r) => r.name).join(", ")}.`);
+    }
+    items.push({ ...rows[0], quantity });
+  }
+  return {
+    currency: "PKR" as const,
+    ...order,
+    customer: customer.name,
+    items,
+    total: items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0),
+  };
+}
+
 // ---------- The tools ----------
 
 export function registerOrderTools(server: McpServer, who: Identity): void {
@@ -214,6 +298,35 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
         return { content: [{ type: "text", text }], structuredContent: summary };
       } catch (error) {
         return databaseError("get_sales_summary", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_order",
+    {
+      title: "Record a new order",
+      description:
+        "Record a new order for one of the user's company's existing customers, dated today, at today's prices. Use this only when the user asks to add an order, and check the customer, products and quantities with them first if anything is unclear. It can't change or delete an order, or add a customer or product. Calling it twice records two orders.",
+      inputSchema: CreateOrderInput,
+      outputSchema: CreateOrderOutput,
+      // It writes, but only adds: nothing that exists is changed or removed.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (input) => {
+      try {
+        const order = await writeSales((db) => createOrder(db, who.orgId, input));
+        const lines = order.items.map((i) => `- ${i.product}: ${i.quantity} x ${i.unit_price}`);
+        return {
+          content: [{ type: "text", text: `Order ${order.order_id} saved for ${order.customer}, ${order.order_date}. Total ${order.total} PKR.\n${lines.join("\n")}` }],
+          structuredContent: order,
+        };
+      } catch (error) {
+        if (error instanceof RequestError) return toolError(error.message);
+        console.error("create_order failed:", error instanceof Error ? error.message : "unknown error");
+        // The connection may have dropped after COMMIT, so we can't promise that
+        // nothing was saved. A blind second try could record the order twice.
+        return toolError("The sales database didn't confirm the order. Before trying again, use list_orders to check whether it was saved.");
       }
     },
   );

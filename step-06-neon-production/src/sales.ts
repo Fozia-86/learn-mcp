@@ -298,6 +298,24 @@ export async function hasSales(db: Client, orgId: string): Promise<boolean> {
   return ((await db.query("SELECT 1 FROM orders WHERE org_id = $1 LIMIT 1", [orgId])).rowCount ?? 0) > 0;
 }
 
+// For tools that write. Everything inside happens, or none of it does: if work
+// throws, ROLLBACK undoes every row it had already written.
+export function writeSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
+  return withDb(env.HYPERDRIVE.connectionString, async (db) => {
+    await db.query("BEGIN");
+    try {
+      const result = await work(db);
+      await db.query("COMMIT");
+      return result;
+    } catch (error) {
+      // If the connection itself broke, ROLLBACK fails too, but then Postgres
+      // undoes the transaction on its own. Keep the first, real error.
+      await db.query("ROLLBACK").catch(() => {});
+      throw error;
+    }
+  });
+}
+
 // ---------- The tools ----------
 
 export function toolError(message: string) {

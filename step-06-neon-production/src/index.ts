@@ -1,5 +1,6 @@
 // Step 06: the sales server. Business data is in Neon Postgres, sign-in data in D1.
-// Tools (the model picks): list_orders and get_sales_summary (src/orders.ts),
+// Tools (the model picks): list_orders, get_sales_summary and create_order
+// (src/orders.ts),
 // describe_schema, answer_business_question and compare_designs (src/sales.ts),
 // and list_company_members (admins only).
 // The notes tools of steps 2 to 4 are gone: this server now answers from sales data.

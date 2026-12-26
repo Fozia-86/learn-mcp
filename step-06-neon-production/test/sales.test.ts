@@ -37,18 +37,19 @@ beforeAll(async () => {
 const ask = (args: Record<string, unknown>, who = ali) => callTool("answer_business_question", args, who.token);
 
 describe("the tool list", () => {
-  it("offers only read-only tools, and none takes SQL or a company", async () => {
+  it("marks every tool that only reads, and none takes SQL or a company", async () => {
     const { tools } = (await mcp("tools/list", {}, undefined, ali.token)).result;
     expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([
       "answer_business_question",
       "compare_designs",
+      "create_order",
       "describe_schema",
       "get_sales_summary",
       "list_company_members",
       "list_orders",
     ]);
     for (const tool of tools) {
-      expect(tool.annotations.readOnlyHint).toBe(true);
+      expect(tool.annotations.readOnlyHint, tool.name).toBe(tool.name !== "create_order");
       expect(Object.keys(tool.inputSchema.properties ?? {})).not.toEqual(expect.arrayContaining(["sql"]));
       expect(JSON.stringify(Object.keys(tool.inputSchema.properties ?? {}))).not.toMatch(/sql|query|org|company|user/i);
     }
