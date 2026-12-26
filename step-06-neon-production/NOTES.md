@@ -1,6 +1,6 @@
 # Step 06 notes: Production Data Tools on Neon
 
-Live server: (add after the deploy in instruction 7)
+Live server: https://learn-mcp-step-06.fozia-dev.workers.dev/mcp
 Route: Semester edition
 Hours: 
 
