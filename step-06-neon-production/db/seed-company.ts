@@ -1,6 +1,7 @@
 // Copies the demo company's sales into another company, so that a signed-in
 // user of that company has data to ask about. Used by scripts/seed.ts and tests.
 import type { Client } from "pg";
+import { setCompany } from "../src/db.ts";
 
 export const DEMO_ORG = "org_demo";
 
@@ -25,15 +26,28 @@ export async function seedCompany(db: Client, orgId: string): Promise<Record<str
   const copied: Record<string, number> = {};
   await db.query("BEGIN");
   try {
+    // Row-level security shows one company at a time, even to the owner. So read
+    // the demo company's rows first, then switch to yours and write them.
+    await setCompany(db, DEMO_ORG);
+    const demo: string[] = [];
+    // Table and column names come from the fixed list above, never from input.
+    for (const [table, columns] of TABLES) {
+      const { rows } = await db.query<{ data: string }>(
+        `SELECT json_agg(t)::text AS data FROM (SELECT ${columns} FROM ${table} WHERE org_id = $1) AS t`,
+        [DEMO_ORG],
+      );
+      demo.push(rows[0].data ?? "[]");
+    }
+
+    await setCompany(db, orgId);
     const existing = await db.query("SELECT 1 FROM customers WHERE org_id = $1 LIMIT 1", [orgId]);
     if (existing.rowCount) throw new Error("This company already has sales data, so nothing was copied.");
-    for (const [table, columns] of TABLES) {
-      // Table and column names come from the fixed list above, never from input.
-      // The company IDs are values, so they travel as parameters ($1, $2). The
+    for (const [index, [table, columns]] of TABLES.entries()) {
+      // The company ID and the rows are values, so they travel as parameters. The
       // same customer_id in two companies is fine: org_id is part of the key.
       const result = await db.query(
-        `INSERT INTO ${table} (org_id, ${columns}) SELECT $1, ${columns} FROM ${table} WHERE org_id = $2`,
-        [orgId, DEMO_ORG],
+        `INSERT INTO ${table} (org_id, ${columns}) SELECT $1, ${columns} FROM json_populate_recordset(NULL::${table}, $2)`,
+        [orgId, demo[index]],
       );
       copied[table] = result.rowCount ?? 0;
     }

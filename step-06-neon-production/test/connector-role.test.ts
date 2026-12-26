@@ -41,6 +41,7 @@ describe("the connector role", () => {
 
   it("can read and write business rows", async () => {
     const rows = await asConnector(
+      "SELECT set_config('app.tenant_id', 'org_role_test', true)",
       "INSERT INTO categories (org_id, name) VALUES ('org_role_test', 'Toys')",
       "UPDATE categories SET name = 'Games' WHERE org_id = 'org_role_test'",
       "SELECT name FROM categories WHERE org_id = 'org_role_test'",

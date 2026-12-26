@@ -11,7 +11,8 @@
     "typecheck": "cf workers types && tsc",
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
-    "db:connector": "node scripts/connector-password.ts"
+    "db:connector": "node scripts/connector-password.ts",
+    "plant-bug": "node scripts/plant-bug.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.31",

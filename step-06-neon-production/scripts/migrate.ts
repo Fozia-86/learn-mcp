@@ -7,6 +7,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { Client } from "pg";
+import { DEMO_ORG } from "../db/seed-company.ts";
+import { setCompany } from "../src/db.ts";
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, "..", "db", "migrations");
 const FILE_NAME = /^\d{4}_[a-z0-9_]+\.sql$/; // for example 0001_flat_sales.sql
@@ -52,6 +54,9 @@ export async function runMigrations(databaseUrl: string, dir = MIGRATIONS_DIR): 
       // One transaction per file: every statement works, or none of them count.
       try {
         await db.query("BEGIN");
+        // From 0006 on, row-level security covers the owner too. A migration that
+        // changes rows changes the demo company's, so that company is set first.
+        await setCompany(db, DEMO_ORG);
         await db.query(sql);
         await db.query("INSERT INTO schema_migrations (name, sha256) VALUES ($1, $2)", [name, sha256]);
         await db.query("COMMIT");

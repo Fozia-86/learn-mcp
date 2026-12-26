@@ -1,12 +1,11 @@
 // The sales question tools: read-only questions over the Neon tables.
 // The model picks a question by NAME and fills in a few checked values. It never
 // sends SQL: every query below is fixed text that we wrote and reviewed.
-import { env } from "cloudflare:workers";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
-import { withDb } from "./db";
 import type { Identity } from "./identity";
+import { forTenant } from "./tenant";
 
 // ---------- The ten business questions ----------
 // Every query takes the same four values:
@@ -179,17 +178,6 @@ const CompareOutput = z.object({
 
 // ---------- Running the queries ----------
 
-// Read-only at the database too: in this transaction Postgres itself refuses
-// any INSERT, UPDATE or DELETE, even if a query here were changed by mistake.
-export function readSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
-  return withDb(env.HYPERDRIVE.connectionString, async (db) => {
-    await db.query("BEGIN TRANSACTION READ ONLY");
-    const result = await work(db);
-    await db.query("COMMIT");
-    return result;
-  });
-}
-
 async function describeSchema(db: Client, orgId: string) {
   const { rows: columns } = await db.query<{ table: string; name: string; type: string; required: boolean }>(
     `SELECT CASE table_schema WHEN 'public' THEN table_name ELSE table_schema || '.' || table_name END AS table,
@@ -298,38 +286,29 @@ export async function hasSales(db: Client, orgId: string): Promise<boolean> {
   return ((await db.query("SELECT 1 FROM orders WHERE org_id = $1 LIMIT 1", [orgId])).rowCount ?? 0) > 0;
 }
 
-// For tools that write. Everything inside happens, or none of it does: if work
-// throws, ROLLBACK undoes every row it had already written.
-export function writeSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
-  return withDb(env.HYPERDRIVE.connectionString, async (db) => {
-    await db.query("BEGIN");
-    try {
-      const result = await work(db);
-      await db.query("COMMIT");
-      return result;
-    } catch (error) {
-      // If the connection itself broke, ROLLBACK fails too, but then Postgres
-      // undoes the transaction on its own. Keep the first, real error.
-      await db.query("ROLLBACK").catch(() => {});
-      throw error;
-    }
-  });
-}
-
 // ---------- The tools ----------
 
 export function toolError(message: string) {
   return { isError: true, content: [{ type: "text" as const, text: message }] };
 }
 
-// Log the real reason for us; tell the model only what it can act on. A raw
-// database error could show table names or the server's address.
-export function databaseError(tool: string, error: unknown) {
-  console.error(`${tool} failed:`, error instanceof Error ? error.message : "unknown error");
+// Which tool failed, for which company, and Postgres's error code (42P01 means "no
+// such table"). Never the error's text: it can hold a value from somebody's row.
+export function logFailure(tool: string, who: Identity, error: unknown): void {
+  const { code, name } = (error ?? {}) as { code?: string; name?: string };
+  console.error(`${tool} failed for org:${who.orgId}: ${code ?? name ?? "unknown error"}`);
+}
+
+// Tell the model only what it can act on. A raw database error could show table
+// names, a row or the server's address.
+export function databaseError(tool: string, who: Identity, error: unknown) {
+  logFailure(tool, who, error);
   return toolError("The sales database didn't answer. Nothing was changed. Try once more; if it fails again, tell the user it is unavailable.");
 }
 
 export const NO_SALES = "Your company has no sales data in this server yet, so there is nothing to report. Don't guess numbers.";
+// For forTenant: these tools only read, so Postgres refuses any write from them.
+export const READ = { readOnly: true } as const;
 export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export function registerSalesTools(server: McpServer, who: Identity): void {
@@ -345,7 +324,7 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
     },
     async () => {
       try {
-        const schema = await readSales((db) => describeSchema(db, who.orgId));
+        const schema = await forTenant(who, (db) => describeSchema(db, who.orgId), READ);
         const text = schema.tables
           .map(
             (t) =>
@@ -354,7 +333,7 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
           .join("\n");
         return { content: [{ type: "text", text }], structuredContent: schema };
       } catch (error) {
-        return databaseError("describe_schema", error);
+        return databaseError("describe_schema", who, error);
       }
     },
   );
@@ -372,11 +351,15 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
     async ({ question, from, to, limit }) => {
       try {
         const { meaning, sql } = QUESTIONS[question];
-        const found = await readSales(async (db) => {
-          if (!(await hasSales(db, who.orgId))) return null;
-          // One row more than asked for tells us whether there are more.
-          return (await db.query<Row>(sql, [who.orgId, from ?? null, to ?? null, limit + 1])).rows;
-        });
+        const found = await forTenant(
+          who,
+          async (db) => {
+            if (!(await hasSales(db, who.orgId))) return null;
+            // One row more than asked for tells us whether there are more.
+            return (await db.query<Row>(sql, [who.orgId, from ?? null, to ?? null, limit + 1])).rows;
+          },
+          READ,
+        );
         if (!found) return toolError(NO_SALES);
         const rows = found.slice(0, limit);
         const moreRows = found.length > limit;
@@ -392,7 +375,7 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
           structuredContent: { question, meaning, currency: "PKR" as const, rows, moreRows },
         };
       } catch (error) {
-        return databaseError("answer_business_question", error);
+        return databaseError("answer_business_question", who, error);
       }
     },
   );
@@ -409,8 +392,10 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
     },
     async ({ question }) => {
       try {
-        const result = await readSales(async (db) =>
-          (await hasSales(db, who.orgId)) ? compareDesigns(db, who.orgId, question) : null,
+        const result = await forTenant(
+          who,
+          async (db) => ((await hasSales(db, who.orgId)) ? compareDesigns(db, who.orgId, question) : null),
+          READ,
         );
         if (!result) return toolError(NO_SALES);
         const differences = result.differences.map(
@@ -422,7 +407,7 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
           `${differences.join("\n")}\nFaults in the sheet:\n${result.anomalies.map((a) => `- ${a.kind}: ${a.detail}`).join("\n")}`;
         return { content: [{ type: "text", text }], structuredContent: result };
       } catch (error) {
-        return databaseError("compare_designs", error);
+        return databaseError("compare_designs", who, error);
       }
     },
   );

@@ -6,7 +6,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
 import type { Identity } from "./identity";
-import { databaseError, Day, hasSales, NO_SALES, QUESTIONS, READ_ONLY, readSales, Row, toolError, writeSales } from "./sales";
+import { databaseError, Day, hasSales, logFailure, NO_SALES, QUESTIONS, READ, READ_ONLY, Row, toolError } from "./sales";
+import { forTenant } from "./tenant";
 
 // ---------- The cursor: a bookmark ----------
 // It remembers the last order on the page: its date and its number. The next page
@@ -242,20 +243,24 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
         return toolError("That cursor isn't valid. Use nextCursor exactly as the last answer gave it, or leave cursor out to start at the first page.");
       }
       try {
-        const found = await readSales(async (db) => {
-          if (!(await hasSales(db, who.orgId))) return null;
-          const values = [
-            who.orgId,
-            input.from ?? null,
-            input.to ?? null,
-            input.customer ?? null,
-            input.product ?? null,
-            after?.date ?? null,
-            after?.id ?? null,
-            input.limit + 1, // one more than the page, to see whether a next page exists
-          ];
-          return (await db.query<Order>(LIST_ORDERS, values)).rows;
-        });
+        const found = await forTenant(
+          who,
+          async (db) => {
+            if (!(await hasSales(db, who.orgId))) return null;
+            const values = [
+              who.orgId,
+              input.from ?? null,
+              input.to ?? null,
+              input.customer ?? null,
+              input.product ?? null,
+              after?.date ?? null,
+              after?.id ?? null,
+              input.limit + 1, // one more than the page, to see whether a next page exists
+            ];
+            return (await db.query<Order>(LIST_ORDERS, values)).rows;
+          },
+          READ,
+        );
         if (!found) return toolError(NO_SALES);
         const orders = found.slice(0, input.limit);
         const last = orders.at(-1);
@@ -270,7 +275,7 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
               (nextCursor ? `More orders follow. For the next page use cursor ${nextCursor} with the same filters.` : "This is the last page.");
         return { content: [{ type: "text", text }], structuredContent: { currency: "PKR" as const, orders, nextCursor } };
       } catch (error) {
-        return databaseError("list_orders", error);
+        return databaseError("list_orders", who, error);
       }
     },
   );
@@ -287,7 +292,11 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
     },
     async (input) => {
       try {
-        const summary = await readSales(async (db) => ((await hasSales(db, who.orgId)) ? summarize(db, who.orgId, input) : null));
+        const summary = await forTenant(
+          who,
+          async (db) => ((await hasSales(db, who.orgId)) ? summarize(db, who.orgId, input) : null),
+          READ,
+        );
         if (!summary) return toolError(NO_SALES);
         const lines = summary.rows.map((row) => `- ${Object.entries(row).map(([key, value]) => `${key}: ${value}`).join(", ")}`);
         const text =
@@ -297,7 +306,7 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
               (summary.moreRows ? "\nThere are more groups: call again with a higher limit." : "");
         return { content: [{ type: "text", text }], structuredContent: summary };
       } catch (error) {
-        return databaseError("get_sales_summary", error);
+        return databaseError("get_sales_summary", who, error);
       }
     },
   );
@@ -315,7 +324,7 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
     },
     async (input) => {
       try {
-        const order = await writeSales((db) => createOrder(db, who.orgId, input));
+        const order = await forTenant(who, (db) => createOrder(db, who.orgId, input));
         const lines = order.items.map((i) => `- ${i.product}: ${i.quantity} x ${i.unit_price}`);
         return {
           content: [{ type: "text", text: `Order ${order.order_id} saved for ${order.customer}, ${order.order_date}. Total ${order.total} PKR.\n${lines.join("\n")}` }],
@@ -323,7 +332,7 @@ export function registerOrderTools(server: McpServer, who: Identity): void {
         };
       } catch (error) {
         if (error instanceof RequestError) return toolError(error.message);
-        console.error("create_order failed:", error instanceof Error ? error.message : "unknown error");
+        logFailure("create_order", who, error);
         // The connection may have dropped after COMMIT, so we can't promise that
         // nothing was saved. A blind second try could record the order twice.
         return toolError("The sales database didn't confirm the order. Before trying again, use list_orders to check whether it was saved.");
