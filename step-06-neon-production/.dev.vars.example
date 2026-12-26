@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars for cf dev. .dev.vars is git-ignored: never commit it.
+# Make your own random secret with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+# Neon connection string of your DEV branch (step-06-dev), with "Connection pooling" off.
+DATABASE_URL=postgresql://user:password@ep-example.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full
