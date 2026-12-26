@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => ({
       // config at Cloudflare holds the connector role's password, so this Worker
       // needs no database secret. The id is not a secret. Locally, cf dev connects
       // straight to the dev branch with the string in .env (see .env.example).
-      HYPERDRIVE: bindings.hyperdrive({ id: "00000000000000000000000000000000" }),
+      HYPERDRIVE: bindings.hyperdrive({ id: "434e5350e1b54f518e1d95a85c0f9942" }),
     },
   },
 }));

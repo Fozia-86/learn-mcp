@@ -1,6 +1,7 @@
 // Step 06: the sales server. Business data is in Neon Postgres, sign-in data in D1.
-// Tools (the model picks): describe_schema, answer_business_question and
-// compare_designs (src/sales.ts), and list_company_members (admins only).
+// Tools (the model picks): list_orders and get_sales_summary (src/orders.ts),
+// describe_schema, answer_business_question and compare_designs (src/sales.ts),
+// and list_company_members (admins only).
 // The notes tools of steps 2 to 4 are gone: this server now answers from sales data.
 import { env } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
@@ -9,6 +10,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { z } from "zod";
 import { createAuth, mcpResourceUrl } from "./auth";
 import { identityFrom, lookupRole } from "./identity";
+import { registerOrderTools } from "./orders";
 import { consentPage, signInPage, ssoSetupPage } from "./pages";
 import { registerSalesTools } from "./sales";
 
@@ -48,6 +50,7 @@ function createServer(context: McpRequestContext): McpServer {
   const who = identityFrom(context.authInfo);
   const server = new McpServer({ name: "learn-mcp-step-06", version: "0.6.0" });
 
+  registerOrderTools(server, who);
   registerSalesTools(server, who);
 
   server.registerTool(

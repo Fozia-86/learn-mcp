@@ -1,4 +1,4 @@
-// The sales tools: read-only questions over the Neon tables.
+// The sales question tools: read-only questions over the Neon tables.
 // The model picks a question by NAME and fills in a few checked values. It never
 // sends SQL: every query below is fixed text that we wrote and reviewed.
 import { env } from "cloudflare:workers";
@@ -128,7 +128,7 @@ const TABLE_NAMES = Object.keys(TABLES) as (keyof typeof TABLES)[];
 
 // ---------- Schemas ----------
 
-const Day = z.iso.date("Use a date like 2026-07-01");
+export const Day = z.iso.date("Use a date like 2026-07-01");
 
 const DescribeInput = z.object({});
 const DescribeOutput = z.object({
@@ -153,8 +153,8 @@ const AnswerInput = z
     limit: z.number().int().min(1).max(50).default(12).describe("How many rows to return, 1 to 50. Default 12"),
   })
   .refine((input) => !input.from || !input.to || input.from <= input.to, "from must not be after to");
-const Row = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
-type Row = z.infer<typeof Row>;
+export const Row = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
+export type Row = z.infer<typeof Row>;
 const AnswerOutput = z.object({
   question: z.enum(QUESTION_NAMES),
   meaning: z.string(),
@@ -181,7 +181,7 @@ const CompareOutput = z.object({
 
 // Read-only at the database too: in this transaction Postgres itself refuses
 // any INSERT, UPDATE or DELETE, even if a query here were changed by mistake.
-function readSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
+export function readSales<T>(work: (db: Client) => Promise<T>): Promise<T> {
   return withDb(env.HYPERDRIVE.connectionString, async (db) => {
     await db.query("BEGIN TRANSACTION READ ONLY");
     const result = await work(db);
@@ -294,25 +294,25 @@ async function compareDesigns(db: Client, orgId: string, question: Comparison) {
 }
 
 // A new company has no rows. Say so, or the model may read "0" as bad sales.
-async function hasSales(db: Client, orgId: string): Promise<boolean> {
+export async function hasSales(db: Client, orgId: string): Promise<boolean> {
   return ((await db.query("SELECT 1 FROM orders WHERE org_id = $1 LIMIT 1", [orgId])).rowCount ?? 0) > 0;
 }
 
 // ---------- The tools ----------
 
-function toolError(message: string) {
+export function toolError(message: string) {
   return { isError: true, content: [{ type: "text" as const, text: message }] };
 }
 
 // Log the real reason for us; tell the model only what it can act on. A raw
 // database error could show table names or the server's address.
-function databaseError(tool: string, error: unknown) {
+export function databaseError(tool: string, error: unknown) {
   console.error(`${tool} failed:`, error instanceof Error ? error.message : "unknown error");
   return toolError("The sales database didn't answer. Nothing was changed. Try once more; if it fails again, tell the user it is unavailable.");
 }
 
-const NO_SALES = "Your company has no sales data in this server yet, so there is nothing to report. Don't guess numbers.";
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+export const NO_SALES = "Your company has no sales data in this server yet, so there is nothing to report. Don't guess numbers.";
+export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export function registerSalesTools(server: McpServer, who: Identity): void {
   server.registerTool(
@@ -346,7 +346,7 @@ export function registerSalesTools(server: McpServer, who: Identity): void {
     {
       title: "Answer a sales question",
       description:
-        "Answer one of ten fixed questions about the user's company's sales: revenue by month, category or city, top and slow products, best and quiet customers, biggest orders, average order value and price changes. Use this for any question about sales numbers. Pick the closest question, and set from and to for a period such as a month or quarter. If none of the ten fits, say so instead of estimating. Money is in Pakistani rupees.",
+        "Answer one of ten fixed questions about the user's company's sales: revenue by month, category or city, top and slow products, best and quiet customers, biggest orders, average order value and price changes. Use this for a question about sales numbers that get_sales_summary doesn't answer, such as cities, categories, quiet customers or slow products. For plain totals by month, product or customer use get_sales_summary, and to look through single orders use list_orders. Pick the closest question, and set from and to for a period such as a month or quarter. If none of the ten fits, say so instead of estimating. Money is in Pakistani rupees.",
       inputSchema: AnswerInput,
       outputSchema: AnswerOutput,
       annotations: READ_ONLY,

@@ -43,7 +43,9 @@ describe("the tool list", () => {
       "answer_business_question",
       "compare_designs",
       "describe_schema",
+      "get_sales_summary",
       "list_company_members",
+      "list_orders",
     ]);
     for (const tool of tools) {
       expect(tool.annotations.readOnlyHint).toBe(true);
