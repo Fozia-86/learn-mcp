@@ -1,0 +1,57 @@
+// Shared by data-matrix.test.ts and query-check.test.ts: two companies that use the
+// SAME customer, product and order numbers, and one example call for every tool.
+import { env } from "cloudflare:workers";
+import { expect } from "vitest";
+import { seedCompany } from "../db/seed-company";
+import { withDb } from "../src/db";
+import { callTool } from "./helpers";
+import { signUpAndConnect } from "./oauth";
+
+export type User = Awaited<ReturnType<typeof signUpAndConnect>>;
+
+// Every name of the second company starts with this, so one leaked row is easy to see.
+export const MARK = "ZARA-ONLY";
+
+export async function addSecondCompany(orgId: string): Promise<void> {
+  await withDb(env.TEST_OWNER_URL, async (db) => {
+    await seedCompany(db, orgId);
+    await db.query(`UPDATE customers  SET name = '${MARK} ' || name, city = '${MARK}' WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE categories SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE products   SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE staging.flat_sales SET customer_name = '${MARK} ' || customer_name WHERE org_id = $1`, [orgId]);
+  });
+}
+
+// Every tool that reads, with calls that together run every query it has.
+export const READS: Record<string, Record<string, unknown>[]> = {
+  list_orders: [{ limit: 50 }, { customer: "a", product: "e", limit: 50 }],
+  get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({ groupBy, limit: 50 })),
+  answer_business_question: [
+    "monthly_revenue", "top_products", "slow_products", "best_customers", "quiet_customers",
+    "revenue_by_category", "revenue_by_city", "biggest_orders", "average_order_value", "price_changes",
+  ].map((question) => ({ question, limit: 50 })),
+  describe_schema: [{}],
+  compare_designs: [
+    "revenue_by_city", "best_customers", "top_products", "revenue_by_category", "monthly_revenue",
+  ].map((question) => ({ question })),
+  list_company_members: [{}],
+};
+
+// Run every reading call as one user. A tool that fails or finds nothing stops the
+// test here: an empty answer leaks nothing, but it is still a bug.
+export async function readEverything(user: User): Promise<Record<string, unknown>> {
+  const answers: Record<string, unknown> = {};
+  for (const [tool, calls] of Object.entries(READS)) {
+    for (const args of calls) {
+      const call = `${tool} ${JSON.stringify(args)}`;
+      const result = await callTool(tool, args, user.token);
+      expect(result.isError, `${call} gave no answer: ${result.content?.[0]?.text}`).toBeFalsy();
+      const found = result.structuredContent;
+      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? [];
+      expect(rows.length + (found.sameLabels ?? 0), `${call} found nothing`).toBeGreaterThan(0);
+      for (const table of found.tables ?? []) expect(table.rows, `${call} counts no rows in ${table.name}`).toBeGreaterThan(0);
+      answers[call] = found;
+    }
+  }
+  return answers;
+}

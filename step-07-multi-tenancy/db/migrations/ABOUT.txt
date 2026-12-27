@@ -1,0 +1,1 @@
+Numbered SQL files, applied in order by `npm run db:migrate`. Never edit one that has run: add a new one.
