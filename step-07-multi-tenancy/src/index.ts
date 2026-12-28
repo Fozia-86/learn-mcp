@@ -106,7 +106,7 @@ const MCP_RESOURCE = mcpResourceUrl(env);
 
 // A JSON-RPC error that browsers may read (CORS), for answers that don't
 // come from the MCP handler itself.
-function denied(status: 403, message: string): Response {
+function denied(status: 403 | 503, message: string): Response {
   return Response.json(
     { jsonrpc: "2.0", id: null, error: { code: -32001, message } },
     { status, headers: { "Access-Control-Allow-Origin": "*" } },
@@ -128,7 +128,12 @@ const protectedMcp = requireMcpAuth(
       return denied(403, "This token has no user or company. Disconnect and connect the server again.");
     }
     // Membership and role are looked up now, on every request, not read from the token.
-    const tenant = await resolveTenant(env.AUTH_DB, userId, orgId);
+    // If the lookup itself fails we don't know which database is theirs, so we stop here.
+    const tenant = await resolveTenant(env.AUTH_DB, userId, orgId).catch((error: Error) => {
+      console.error(`Finding the company failed for org:${orgId}: ${error.name}`);
+      return "unavailable" as const;
+    });
+    if (tenant === "unavailable") return denied(503, "The server can't reach its database right now. Try again in a minute.");
     if (!tenant) {
       return denied(403, "You are no longer a member of this company, so you can't use this server.");
     }

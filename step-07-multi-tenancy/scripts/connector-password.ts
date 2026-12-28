@@ -57,7 +57,7 @@ if (import.meta.main) {
     const ownerFile = option("--env-file") ?? ".env.owner";
     const saveTo = option("--save-to");
     // Without this check, a production password could land in the dev file.
-    if (ownerFile !== ".env.owner" && !saveTo) throw new Error("--env-file also needs --save-to <file>");
+    if ((ownerFile !== ".env.owner" || option("--database")) && !saveTo) throw new Error("--env-file or --database also needs --save-to <file>");
     const ownerUrl = databaseUrlFrom(ownerFile);
     console.log(`Database: ${new URL(ownerUrl).hostname}`);
     const connectorUrl = await setConnectorPassword(ownerUrl);

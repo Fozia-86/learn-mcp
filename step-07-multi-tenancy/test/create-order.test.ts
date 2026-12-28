@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { seedCompany } from "../db/seed-company";
 import { withDb } from "../src/db";
-import { callTool } from "./helpers";
+import { callTool, failsAfterLookup } from "./helpers";
 import { signUpAndConnect } from "./oauth";
 
 type User = Awaited<ReturnType<typeof signUpAndConnect>>;
@@ -98,7 +98,7 @@ describe("create_order", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const original = env.HYPERDRIVE;
     try {
-      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = { connectionString: "postgres://nobody:hidden-password@127.0.0.1:1/none" };
+      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = failsAfterLookup(original);
       const result = await create({ customer: "Rabia Cafe", items: [{ product: "Honey 500g", quantity: 1 }] });
       expect(result.isError).toBe(true);
       expect(result.content[0].text).toContain("use list_orders to check");

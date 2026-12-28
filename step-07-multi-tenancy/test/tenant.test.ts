@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { tenantEnvelope, tenantFrom, tenantKey, tenantObjectName } from "../src/tenant";
 
-const ali = { orgId: "org_A", userId: "user_1", role: "admin", tier: "shared" } as const;
+const ali = { orgId: "org_A", userId: "user_1", role: "admin", tier: "shared", database: "HYPERDRIVE" } as const;
 const zara = { ...ali, orgId: "org_B" }; // the same person in another company
 
 describe("tenantKey (KV)", () => {

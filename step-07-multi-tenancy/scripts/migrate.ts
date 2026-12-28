@@ -2,6 +2,8 @@
 // once, and records which ones ran. Run it with:
 //   npm run db:migrate                          (DATABASE_URL from .env.owner: your dev branch)
 //   npm run db:migrate -- --env-file <path>     (DATABASE_URL from another file)
+//   add --database DATABASE_URL_MEGA_MART for another line of that file (db:seed and
+//   db:connector take it too). For every tenant database at once: npm run db:migrate:all
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -84,9 +86,10 @@ export function option(name: string): string | undefined {
 // The owner role's connection string. Only these scripts use it: the Worker
 // connects as sales_connector and never sees it.
 // Read DATABASE_URL from a file, so it never appears in a command or a chat.
-export function databaseUrlFrom(envFile: string): string {
-  const url = parseEnv(readFileSync(envFile, "utf8")).DATABASE_URL;
-  if (!url?.startsWith("postgres")) throw new Error(`${envFile} has no DATABASE_URL that starts with postgresql://`);
+// variable: another line of the file, such as DATABASE_URL_MEGA_MART (one per dedicated database).
+export function databaseUrlFrom(envFile: string, variable = option("--database") ?? "DATABASE_URL"): string {
+  const url = parseEnv(readFileSync(envFile, "utf8"))[variable];
+  if (!url?.startsWith("postgres")) throw new Error(`${envFile} has no ${variable} that starts with postgresql://`);
   return url;
 }
 

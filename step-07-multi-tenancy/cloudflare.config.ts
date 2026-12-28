@@ -34,6 +34,9 @@ export default defineConfig(({ mode }) => ({
       // needs no database secret. The id is not a secret. Locally, cf dev connects
       // straight to the dev branch with the string in .env (see .env.example).
       HYPERDRIVE: bindings.hyperdrive({ id: "19355efe49344130b13da8e59caccb58" }),
+      // A company with its own Neon database (the dedicated tier) has its own Hyperdrive
+      // config. The tenants table says which company uses it; src/router.ts looks it up.
+      HYPERDRIVE_MEGA_MART: bindings.hyperdrive({ id: "3fa892531b8a4bc085dc2f07ee15dd86" }),
     },
   },
 }));

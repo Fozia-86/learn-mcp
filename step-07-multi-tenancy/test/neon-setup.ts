@@ -9,11 +9,12 @@ import path from "node:path";
 import { Client } from "pg";
 import type { TestProject } from "vitest/node";
 import { setConnectorPassword } from "../scripts/connector-password.ts";
-import { runMigrations } from "../scripts/migrate.ts";
+import { migrateAll } from "../scripts/migrate-all.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
     ownerUrl: string;
+    dedicatedOwnerUrl: string;
   }
 }
 
@@ -42,8 +43,11 @@ export default async function setup(project: TestProject): Promise<() => Promise
   }
 
   const cleanUp = async () => {
-    if (localServer) await sql(localServer, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    else neonctl("branches", "delete", name);
+    if (localServer) {
+      await sql(localServer, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await sql(localServer, `DROP DATABASE IF EXISTS ${name}_mega_mart WITH (FORCE)`);
+    }
+    if (!localServer) neonctl("branches", "delete", name);
   };
 
   try {
@@ -53,11 +57,22 @@ export default async function setup(project: TestProject): Promise<() => Promise
     await sql(serverUrl, `CREATE DATABASE ${name}`);
     const url = new URL(serverUrl);
     url.pathname = `/${name}`;
-    await runMigrations(url.href);
+    // A second one plays the dedicated company's own database (instruction 4). In
+    // production it is in another Neon project; for the tests, another database will do.
+    await sql(serverUrl, `CREATE DATABASE ${name}_mega_mart`);
+    const dedicatedUrl = new URL(url);
+    dedicatedUrl.pathname = `/${name}_mega_mart`;
+    const { report, failed } = await migrateAll({ DATABASE_URL: url.href, DATABASE_URL_MEGA_MART: dedicatedUrl.href });
+    if (failed) throw new Error(report.join("\n"));
     project.provide("ownerUrl", url.href);
+    project.provide("dedicatedOwnerUrl", dedicatedUrl.href);
     // The tools connect as the connector role. The HYPERDRIVE binding reads its
     // local database from this variable. The password exists only in this test run.
-    process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = await setConnectorPassword(url.href);
+    const connectorUrl = new URL(await setConnectorPassword(url.href));
+    process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = connectorUrl.href;
+    // Both test databases are on one server, where a role has one password.
+    connectorUrl.pathname = dedicatedUrl.pathname;
+    process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MEGA_MART = connectorUrl.href;
   } catch (error) {
     await cleanUp();
     throw error;

@@ -101,7 +101,7 @@ describe("the rules around the rows (lesson 19.10)", () => {
          JOIN pg_attribute AS a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped
         WHERE c.relkind IN ('r', 'p') AND ${OURS}`,
     );
-    expect(tables).toHaveLength(10);
+    expect(tables).toHaveLength(11);
     const rule = "(org_id = current_setting('app.tenant_id'::text, true))";
     for (const { name, ...lock } of tables) {
       // '*' is every command, {0} is every role.

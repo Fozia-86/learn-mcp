@@ -7,20 +7,18 @@
 //   tenantKey, tenantObjectName, tenantEnvelope   names and slips for other stores
 //
 // No function here takes a company from a tool's input. It comes only from the token.
-import { env } from "cloudflare:workers";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { ROLES, type Role } from "./auth";
 import { companyTransaction, withDb } from "./db";
+import { connectionString, findPlacement, type Placement } from "./router";
 
-// Where a company's sales data lives: with others, or in a database of its own.
-export type Tier = "shared" | "dedicated";
-
-export interface TenantContext {
+// Placement adds tier and database: where this company's sales are. Only forTenant
+// below uses them; no tool looks at them.
+export interface TenantContext extends Placement {
   orgId: string; // the company picked when the AI app connected (org_id in the token)
   userId: string; // the token's subject (sub), from the sign-in
   role: Role; // what they may do there: read from D1 on EVERY request
-  tier: Tier; // only the database router uses it; tools never look at it
 }
 
 // ---------- Once per request ----------
@@ -36,8 +34,7 @@ export async function resolveTenant(db: D1Database, userId: string, orgId: strin
   if (!row) return null;
   // A role we don't know gets the least access: member.
   const role = (ROLES as readonly string[]).includes(row.role) ? (row.role as Role) : "member";
-  // Every company is on the shared database until instruction 4 adds the tenants table.
-  return { orgId, userId, role, tier: "shared" };
+  return { orgId, userId, role, ...(await findPlacement(orgId)) };
 }
 
 // Read the context that src/index.ts attached to this request.
@@ -50,17 +47,18 @@ export function tenantFrom(authInfo: AuthInfo | undefined): TenantContext {
 
 // ---------- The company's data in Neon ----------
 
-// The only way a tool reaches Neon. Tools never open a connection or choose a company.
+// The only way a tool reaches Neon. Tools never open a connection, choose a company or
+// know which database answers. Both kinds of database get the company set the same way.
 // readOnly: Postgres itself refuses any INSERT, UPDATE or DELETE inside.
 export function forTenant<T>(
-  who: Pick<TenantContext, "orgId">,
+  who: Pick<TenantContext, "orgId" | "database">,
   work: (db: Client) => Promise<T>,
   options: { readOnly?: boolean } = {},
 ): Promise<T> {
   return withDb(
-    env.HYPERDRIVE.connectionString,
+    connectionString(who.database),
     (db) => companyTransaction(db, who.orgId, () => work(db), options),
-    `org:${who.orgId}`,
+    `org:${who.orgId} on ${who.database}`,
   );
 }
 

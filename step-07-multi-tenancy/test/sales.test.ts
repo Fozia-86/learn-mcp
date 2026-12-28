@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { seedCompany } from "../db/seed-company";
 import { withDb } from "../src/db";
 import { QUESTIONS } from "../src/sales";
-import { callTool, mcp } from "./helpers";
+import { callTool, failsAfterLookup, mcp } from "./helpers";
 import { signUpAndConnect, type SignedIn } from "./oauth";
 
 let ali: SignedIn; // his company has the demo sales
@@ -168,7 +168,7 @@ describe("when Neon doesn't answer", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const original = env.HYPERDRIVE;
     try {
-      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = { connectionString: "postgres://nobody:hidden-password@127.0.0.1:1/none" };
+      (env as { HYPERDRIVE: unknown }).HYPERDRIVE = failsAfterLookup(original);
       const result = await callTool("describe_schema", {}, ali.token);
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result)).not.toMatch(/127\.0\.0\.1|hidden-password|ECONN/);

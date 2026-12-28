@@ -22,6 +22,7 @@ export default defineConfig(async () => {
             BETTER_AUTH_URL: "http://localhost",
             // The database that test/neon-setup.ts made for this run, as its owner.
             TEST_OWNER_URL: inject("ownerUrl"),
+            TEST_DEDICATED_OWNER_URL: inject("dedicatedOwnerUrl"),
           },
         },
       })),

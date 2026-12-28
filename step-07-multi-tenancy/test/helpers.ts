@@ -64,3 +64,15 @@ export async function callTool(name: string, args: Record<string, unknown>, toke
   const body = await mcp("tools/call", { name, arguments: args }, name, token);
   return body.result ?? body;
 }
+
+// A shared database that dies in the middle of a request: the router's lookup still
+// works, then the tool can't connect. (If the lookup itself fails, the answer is a 503
+// before any tool runs: see router.test.ts.)
+export function failsAfterLookup(real: { connectionString: string }) {
+  let uses = 0;
+  return {
+    get connectionString() {
+      return uses++ === 0 ? real.connectionString : "postgres://nobody:hidden-password@127.0.0.1:1/none";
+    },
+  };
+}

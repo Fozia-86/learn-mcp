@@ -10,6 +10,8 @@
     "test": "vitest run",
     "typecheck": "cf workers types && tsc",
     "db:migrate": "node scripts/migrate.ts",
+    "db:migrate:all": "node scripts/migrate-all.ts",
+    "db:tenant": "node scripts/add-tenant.ts",
     "db:seed": "node scripts/seed.ts",
     "db:connector": "node scripts/connector-password.ts",
     "plant-bug": "node scripts/plant-bug.ts"
