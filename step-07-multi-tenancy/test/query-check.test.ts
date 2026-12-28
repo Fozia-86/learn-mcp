@@ -7,6 +7,7 @@ import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { seedCompany } from "../db/seed-company";
 import { withDb } from "../src/db";
+import { tenantKey } from "../src/tenant";
 import { callTool } from "./helpers";
 import { signUpAndConnect } from "./oauth";
 import { addSecondCompany, MARK, readEverything, type User } from "./two-companies";
@@ -38,6 +39,8 @@ it("really runs without row-level security", async () => {
 });
 
 it("every reading query names the company itself", async () => {
+  // Without this, the settings would come from the copy in KV and no query would run.
+  await env.SETTINGS_CACHE.delete(tenantKey(ali, "settings"));
   const withoutLock = await readEverything(ali);
   for (const [call, answer] of Object.entries(withoutLock)) {
     expect(answer, `${call} reads another company's rows: a query has no org_id filter`).toEqual(withLock[call]);

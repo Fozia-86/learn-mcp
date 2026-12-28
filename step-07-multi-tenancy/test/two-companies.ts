@@ -12,12 +12,16 @@ export type User = Awaited<ReturnType<typeof signUpAndConnect>>;
 // Every name of the second company starts with this, so one leaked row is easy to see.
 export const MARK = "ZARA-ONLY";
 
+// Every tool that writes. Each is tried across companies in its own test.
+export const WRITES = ["create_order", "invite_member", "remove_member", "update_company_settings"];
+
 export async function addSecondCompany(orgId: string): Promise<void> {
   await withDb(env.TEST_OWNER_URL, async (db) => {
     await seedCompany(db, orgId);
     await db.query(`UPDATE customers  SET name = '${MARK} ' || name, city = '${MARK}' WHERE org_id = $1`, [orgId]);
     await db.query(`UPDATE categories SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
     await db.query(`UPDATE products   SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query("INSERT INTO company_settings VALUES ($1, 'USD', 3, 999)", [orgId]);
     await db.query(`UPDATE staging.flat_sales SET customer_name = '${MARK} ' || customer_name WHERE org_id = $1`, [orgId]);
   });
 }
@@ -35,6 +39,8 @@ export const READS: Record<string, Record<string, unknown>[]> = {
     "revenue_by_city", "best_customers", "top_products", "revenue_by_category", "monthly_revenue",
   ].map((question) => ({ question })),
   list_company_members: [{}],
+  list_my_companies: [{}],
+  get_company_settings: [{}],
 };
 
 // Run every reading call as one user. A tool that fails or finds nothing stops the
@@ -47,7 +53,7 @@ export async function readEverything(user: User): Promise<Record<string, unknown
       const result = await callTool(tool, args, user.token);
       expect(result.isError, `${call} gave no answer: ${result.content?.[0]?.text}`).toBeFalsy();
       const found = result.structuredContent;
-      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? [];
+      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? found.companies ?? (found.settings ? [found.settings] : []);
       expect(rows.length + (found.sameLabels ?? 0), `${call} found nothing`).toBeGreaterThan(0);
       for (const table of found.tables ?? []) expect(table.rows, `${call} counts no rows in ${table.name}`).toBeGreaterThan(0);
       answers[call] = found;

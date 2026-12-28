@@ -160,7 +160,22 @@ export function createAuth(env: AuthEnv) {
 
       // organization(): companies, members and roles (member or admin).
       // People can't create extra companies yet; the personal one is made above.
-      organization({ allowUserToCreateOrganization: false, creatorRole: "admin" }),
+      organization({
+        allowUserToCreateOrganization: false,
+        creatorRole: "admin",
+        // Only the owner of the invited address may accept. An unverified email proves
+        // nothing: anyone can type someone else's address when they sign up.
+        requireEmailVerificationOnInvitation: true,
+        organizationHooks: {
+          // They may have joined another way since (company sign-in). A second row would
+          // give one person two roles in one company.
+          beforeAcceptInvitation: async ({ invitation, user }) => {
+            if ((await companiesOf(env.AUTH_DB, user.id)).includes(invitation.organizationId)) {
+              throw new APIError("BAD_REQUEST", { message: "You are already in this company." });
+            }
+          },
+        },
+      }),
 
       // mcp(): the OAuth 2.1 authorization server for MCP (built on Better
       // Auth's oauth-provider, so we don't add oauthProvider() as well).

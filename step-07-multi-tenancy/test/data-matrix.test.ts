@@ -7,7 +7,7 @@ import { seedCompany } from "../db/seed-company";
 import { companyTransaction, withDb } from "../src/db";
 import { callTool, mcp } from "./helpers";
 import { signUpAndConnect } from "./oauth";
-import { addSecondCompany, MARK, READS, readEverything, type User } from "./two-companies";
+import { addSecondCompany, MARK, READS, readEverything, WRITES, type User } from "./two-companies";
 
 let ali: User;
 let zara: User;
@@ -17,12 +17,15 @@ const MANY_CALLS = 120_000;
 beforeAll(async () => {
   ali = await signUpAndConnect("Ali");
   zara = await signUpAndConnect("Zara");
-  await withDb(env.TEST_OWNER_URL, (db) => seedCompany(db, ali.orgId));
+  await withDb(env.TEST_OWNER_URL, async (db) => {
+    await seedCompany(db, ali.orgId);
+    await db.query("INSERT INTO company_settings (org_id) VALUES ($1)", [ali.orgId]);
+  });
   aliAlone = await readEverything(ali);
   await addSecondCompany(zara.orgId);
 }, MANY_CALLS);
 
-const TABLES = ["customers", "categories", "products", "orders", "order_items", "staging.flat_sales"];
+const TABLES = ["customers", "categories", "products", "orders", "order_items", "staging.flat_sales", "company_settings"];
 
 // Work as the connector role, with one company set, and undo everything after.
 class Undo extends Error {}
@@ -56,6 +59,7 @@ describe("every table", () => {
     ["categories", "(org_id, name) VALUES ($1, 'Planted')"],
     ["products", "(org_id, category_id, name, price) VALUES ($1, 1, 'Planted', 1)"],
     ["orders", "(org_id, customer_id, order_date) VALUES ($1, 1, '2026-12-26')"],
+    ["company_settings", "(org_id) VALUES ($1)"],
     ["order_items", "(org_id, order_id, product_id, quantity, unit_price) VALUES ($1, 1055, 1, 1, 1)"],
   ])("%s: you can't add a row to another company", async (table, row) => {
     await expect(asCompany(ali.orgId, (db) => db.query(`INSERT INTO ${table} ${row}`, [zara.orgId]))).rejects.toThrow(
@@ -101,7 +105,7 @@ describe("the rules around the rows (lesson 19.10)", () => {
          JOIN pg_attribute AS a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped
         WHERE c.relkind IN ('r', 'p') AND ${OURS}`,
     );
-    expect(tables).toHaveLength(11);
+    expect(tables).toHaveLength(12);
     const rule = "(org_id = current_setting('app.tenant_id'::text, true))";
     for (const { name, ...lock } of tables) {
       // '*' is every command, {0} is every role.
@@ -151,7 +155,7 @@ describe("every tool", () => {
   it("is in this matrix, so a new tool can't be forgotten", async () => {
     const { tools } = (await mcp("tools/list", {}, undefined, ali.token)).result;
     const names = tools.map((tool: { name: string }) => tool.name).sort();
-    expect(names).toEqual([...Object.keys(READS), "create_order"].sort());
+    expect(names).toEqual([...Object.keys(READS), ...WRITES].sort());
   });
 
   it("gives Ali the same answers after Zara's company adds its data", async () => {

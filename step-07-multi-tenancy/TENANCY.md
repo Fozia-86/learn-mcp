@@ -39,6 +39,14 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 
 **Noisy neighbours.** Until limits per company exist (rate limits come in step 11), the shared tier has only page sizes and a 10-second limit on each query.
 
+## Known limits of invitations and settings (instruction 5)
+
+- **The server sends no email.** `invite_member` gives the admin a link to pass on themselves.
+- **Only a verified email can accept.** Without email, the server can't verify an address by itself, so today the operator marks a person's address as verified in D1, after checking that it is theirs. A real client needs an email service first.
+- **A removed person who signs in with company sign-in (SSO) joins again as a member,** because the identity provider still vouches for them. Remove them there too (instruction 6).
+- **Settings have a copy in Workers KV,** which every company shares, also a dedicated one. It holds no sales. If a contract forbids even that, switch the copy off for that company.
+- **A change to the settings can take about a minute to show everywhere,** because KV is not instant. Roles and membership are never cached.
+
 ## Where this server touches company data today
 
 | Place | File | How the company gets there now | Plan |
@@ -47,11 +55,12 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 | Company choice at connect | `src/auth.ts` | The sign-in picks one company for the user | A page where a user with two companies picks one (instruction 3) |
 | Order tools: `list_orders`, `get_sales_summary`, `create_order` | `src/orders.ts` | `forTenant(who, ...)`, and `org_id = $1` in every query | Take the tenant context; the router picks the database (instructions 3 and 4) |
 | Sales tools: `describe_schema`, `answer_business_question`, `compare_designs` | `src/sales.ts` | The same | The same |
-| `list_company_members` (admins) | `src/index.ts` | D1, filtered by `who.orgId`. **D1 has no RLS**, so the filter is the only lock | Take the tenant context, and test it across companies (instruction 7) |
+| Company tools: members, invitations, `list_my_companies` | `src/company.ts` | D1, filtered by `who.orgId` or `who.userId`. **D1 has no RLS**, so the filter is the only lock | Test it across companies (instruction 7) |
+| Company settings | `src/settings.ts` | The company's own Neon database, with RLS | Built in instruction 5 |
 | Database door | `src/tenant.ts`, `src/db.ts` | One Hyperdrive, company set for one transaction | The router chooses the Hyperdrive (instruction 4) |
 | Scripts: migrate, seed, connector password | `scripts/` | One database at a time, from an owner file | A script that migrates every tenant database (instruction 4) |
 | Logs | `src/sales.ts`, `src/db.ts` | Tool errors name the company. Connection errors don't | Name company, user and request ID, never rows or tokens (instruction 3) |
-| Workers KV | none yet | | Settings cache under `org:<orgId>:settings`, only through `tenantKey()` (instruction 5) |
+| Workers KV | `src/settings.ts` | A copy of the settings for 5 minutes at most, under `org:<orgId>:settings`, only through `tenantKey()` | Built in instruction 5 |
 | Resources and prompts | none since step 05 | | Any new one gets the same tenant context (instruction 3) |
 | Background work | none yet | | `TenantEnvelope`, re-checked when the work runs (type in instruction 3, used from step 12) |
 

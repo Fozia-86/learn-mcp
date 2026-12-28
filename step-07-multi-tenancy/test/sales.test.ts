@@ -7,6 +7,7 @@ import { withDb } from "../src/db";
 import { QUESTIONS } from "../src/sales";
 import { callTool, failsAfterLookup, mcp } from "./helpers";
 import { signUpAndConnect, type SignedIn } from "./oauth";
+import { READS, WRITES } from "./two-companies";
 
 let ali: SignedIn; // his company has the demo sales
 let sara: SignedIn; // her company has one sale of its own
@@ -39,17 +40,9 @@ const ask = (args: Record<string, unknown>, who = ali) => callTool("answer_busin
 describe("the tool list", () => {
   it("marks every tool that only reads, and none takes SQL or a company", async () => {
     const { tools } = (await mcp("tools/list", {}, undefined, ali.token)).result;
-    expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([
-      "answer_business_question",
-      "compare_designs",
-      "create_order",
-      "describe_schema",
-      "get_sales_summary",
-      "list_company_members",
-      "list_orders",
-    ]);
+    expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([...Object.keys(READS), ...WRITES].sort());
     for (const tool of tools) {
-      expect(tool.annotations.readOnlyHint, tool.name).toBe(tool.name !== "create_order");
+      expect(tool.annotations.readOnlyHint, tool.name).toBe(!WRITES.includes(tool.name));
       expect(Object.keys(tool.inputSchema.properties ?? {})).not.toEqual(expect.arrayContaining(["sql"]));
       expect(JSON.stringify(Object.keys(tool.inputSchema.properties ?? {}))).not.toMatch(/sql|query|org|company|user/i);
     }

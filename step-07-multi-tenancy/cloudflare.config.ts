@@ -37,6 +37,9 @@ export default defineConfig(({ mode }) => ({
       // A company with its own Neon database (the dedicated tier) has its own Hyperdrive
       // config. The tenants table says which company uses it; src/router.ts looks it up.
       HYPERDRIVE_MEGA_MART: bindings.hyperdrive({ id: "3fa892531b8a4bc085dc2f07ee15dd86" }),
+      // Workers KV: short-lived copies of each company's settings, under org:<orgId>:settings.
+      // The real settings are in Neon.
+      SETTINGS_CACHE: bindings.kv({ id: "ee1c61e8a3fa4d0ab1fdfd2544754d83" }),
     },
   },
 }));

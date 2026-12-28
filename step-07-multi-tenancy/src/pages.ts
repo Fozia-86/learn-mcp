@@ -43,10 +43,11 @@ button { margin-top: 1rem; padding: .6rem 1rem; } #error { color: #b42318; margi
 `;
 
 function page(title: string, body: string): Response {
+  // The shared functions come first: a page's own script may need them straight away.
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title><style>${STYLE}</style></head><body>${body}
-<script>${SIGNED_QUERY_SCRIPT}</script></body></html>`;
+<title>${title}</title><style>${STYLE}</style>
+<script>${SIGNED_QUERY_SCRIPT}</script></head><body>${body}</body></html>`;
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -167,7 +168,7 @@ export function consentPage(): Response {
   return page(
     "Allow access to your sales data?",
     `<h1>Allow access to your sales data?</h1>
-<p><strong id="client"></strong> wants to use Stockroom sales as you, for <strong id="company">your company</strong> only: read its sales data, add orders and, if you are an admin, see its member list.</p>
+<p><strong id="client"></strong> wants to use Stockroom sales as you, for <strong id="company">your company</strong> only: read its sales data, add orders and, if you are an admin, manage its people and settings.</p>
 <p>After you answer, you go back to <strong id="redirect"></strong>. If you don't recognise that address, click Deny.</p>
 <p class="muted">App ID: <span id="client-id"></span><br>Requested: <span id="scope"></span></p>
 <button id="allow">Allow</button> <button id="deny">Deny</button>
@@ -205,6 +206,74 @@ async function answer(accept) {
 }
 document.getElementById("allow").addEventListener("click", () => answer(true));
 document.getElementById("deny").addEventListener("click", () => answer(false));
+</script>`,
+  );
+}
+
+// An invited person comes here from the link the admin sent. The link holds no secret:
+// Better Auth shows an invitation only to a signed-in person whose verified email it is for.
+export function invitationsPage(): Response {
+  return page(
+    "Your invitations",
+    `<h1>Your invitations</h1>
+<form id="form" hidden>
+  <p>Sign in with the email address that was invited.</p>
+  <label>Email <input id="email" type="email" autocomplete="email" required></label>
+  <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">Sign in</button>
+</form>
+<p id="who" class="muted"></p>
+<div id="invitations"></div>
+<p id="done" role="status"></p>
+<p id="error" role="alert"></p>
+<script>
+const $ = (id) => document.getElementById(id);
+async function call(path, body) {
+  const response = await fetch("/api/auth/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.message) || "Something went wrong (" + response.status + ")");
+  return data;
+}
+async function answer(invitation, accept) {
+  try {
+    await call("organization/" + (accept ? "accept" : "reject") + "-invitation", { invitationId: invitation.id });
+    $("invitations").replaceChildren();
+    $("done").textContent = accept
+      ? "You joined " + invitation.organizationName + ". Now connect the server again in your AI app and pick this company."
+      : "You refused the invitation.";
+  } catch (error) { showError(error); }
+}
+async function load() {
+  const current = await call("get-session");
+  if (!current) { $("form").hidden = false; return; }
+  $("who").textContent = "Signed in as " + current.user.email;
+  if (!current.user.emailVerified) throw new Error("This email address is not verified yet, so it can't accept invitations. Ask the person who runs this server.");
+  const open = (await call("organization/list-user-invitations")).filter((i) => new Date(i.expiresAt) > new Date());
+  if (open.length === 0) $("done").textContent = "You have no open invitations.";
+  for (const invitation of open) {
+    const row = document.createElement("p");
+    row.textContent = invitation.organizationName + " invites you as " + invitation.role + ". ";
+    for (const [label, accept] of [["Accept", true], ["Refuse", false]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.addEventListener("click", () => answer(invitation, accept));
+      row.append(button, " ");
+    }
+    $("invitations").append(row);
+  }
+}
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await call("sign-in/email", { email: $("email").value, password: $("password").value });
+    location.reload();
+  } catch (error) { showError(error); }
+});
+load().catch(showError);
 </script>`,
   );
 }
