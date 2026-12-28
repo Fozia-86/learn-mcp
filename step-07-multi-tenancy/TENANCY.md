@@ -33,7 +33,7 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 
 **How the router finds the database (instruction 4).** A `tenants` table names each company's tier and its Hyperdrive binding. One Worker holds several bindings, one per database, so it is still one deployment. Each database password stays inside its Hyperdrive config. The price: a new enterprise customer needs a new binding, so a config change and a deploy.
 
-**The large retailer's own sign-in (instruction 6).** Its identity provider is linked to its organization in Better Auth, so its staff land in that company as members. Roles come from our own member table, never from the identity provider. Until instruction 6 is built for it, this part of the need stays open.
+**The large retailer's own sign-in (instruction 6).** Its identity provider is linked to its organization in Better Auth, so its staff land in that company as members. Roles come from our own member table, never from the identity provider. See "Company sign-in" below.
 
 **Migrations across databases (instruction 4).** Each file runs in one transaction, so a failed file changes nothing in that database. The script reports every database, and we deploy new code only when all of them have every migration. Running it again applies only what is missing.
 
@@ -43,9 +43,23 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 
 - **The server sends no email.** `invite_member` gives the admin a link to pass on themselves.
 - **Only a verified email can accept.** Without email, the server can't verify an address by itself, so today the operator marks a person's address as verified in D1, after checking that it is theirs. A real client needs an email service first.
-- **A removed person who signs in with company sign-in (SSO) joins again as a member,** because the identity provider still vouches for them. Remove them there too (instruction 6).
+- **A removed person who signs in with company sign-in (SSO) joins again as a member,** because the identity provider still vouches for them. Remove them there too.
 - **Settings have a copy in Workers KV,** which every company shares, also a dedicated one. It holds no sales. If a contract forbids even that, switch the copy off for that company.
 - **A change to the settings can take about a minute to show everywhere,** because KV is not instant. Roles and membership are never cached.
+
+## Company sign-in (SSO, instruction 6)
+
+**How it works.** A company's admin links their identity provider (OIDC) on `/sso-setup`. The provider is saved with that company's ID and email domain. Staff who sign in through it land in that company as `member`.
+
+**What changed since step 4.** The link between a provider and a company was already built in step 4. There, every sign-in had one company, picked by the server. Now a person can be in several, so the linked company is only where the sign-in *starts*, and `/select-company` lets them pick another one they belong to. In step 7 the company also decides the database: Mega Mart's staff reach Mega Mart's own Neon database.
+
+**Someone in two companies** makes one connection for each. Each connection's token holds one company, and their role is read for that company, so they can be a member in one and an admin in the other.
+
+**Limits**
+
+- An older password account with the same email is not taken over: the company sign-in is refused ("account not linked"), because that email was never verified. The operator has to sort out the old account first.
+- Domain verification is off, because a test tenant can't add DNS records. Two companies could then claim the same email domain. Turn it on before a real client uses this.
+- A member can still sign in with a password if they have one. The server doesn't force company sign-in.
 
 ## Where this server touches company data today
 

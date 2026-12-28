@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callTool } from "./helpers";
-import { BASE, REDIRECT_URI, base64url, ok, send, signUpAndConnect } from "./oauth";
+import { BASE, REDIRECT_URI, base64url, connect, ok, send, signUpAndConnect } from "./oauth";
 
 const IDP = "https://idp.karachifoods.example";
 const DOMAIN = "karachifoods.example";
@@ -41,14 +41,14 @@ async function activeOrg(cookie: string): Promise<string> {
   return data.session.activeOrganizationId;
 }
 
-function registerProvider(cookie: string, organizationId: string | undefined, providerId: string) {
+function registerProvider(cookie: string, organizationId: string | undefined, providerId: string, domain = DOMAIN) {
   return send("/api/auth/sso/register", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: BASE, Cookie: cookie },
     body: JSON.stringify({
       providerId,
       issuer: IDP,
-      domain: DOMAIN,
+      domain,
       ...(organizationId ? { organizationId } : {}),
       oidcConfig: {
         clientId: CLIENT_ID,
@@ -96,6 +96,27 @@ async function fakeIdp(staff: { sub: string; email: string; name: string }) {
   });
   return { setNonce: (value: string | null) => (nonce = value ?? undefined) };
 }
+
+// Sign in at the company's identity provider and come back with our session cookie.
+async function companySignIn(providerId: string, staff: { sub: string; email: string; name: string }) {
+  const idp = await fakeIdp(staff);
+  const start = await send("/api/auth/sign-in/sso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: BASE },
+    body: JSON.stringify({ email: staff.email, callbackURL: "/" }),
+  });
+  const toIdp = new URL((await ok(start.clone(), "sign-in/sso")).url);
+  idp.setNonce(toIdp.searchParams.get("nonce"));
+  const callback = await send(
+    `/api/auth/sso/callback/${providerId}?` + new URLSearchParams({ code: "idp-code", state: toIdp.searchParams.get("state") ?? "" }),
+    { headers: { Cookie: cookiesFrom(start) } },
+  );
+  vi.restoreAllMocks();
+  return { location: callback.headers.get("location") ?? "", cookie: cookiesFrom(callback, cookiesFrom(start)) };
+}
+
+const membershipsOf = async (userId: string) =>
+  (await env.AUTH_DB.prepare("select organizationId, role from member where userId = ?").bind(userId).all<{ organizationId: string; role: string }>()).results;
 
 describe("company sign-in (SSO)", () => {
   it("only a company admin can link an identity provider, and only to their company", async () => {
@@ -219,6 +240,59 @@ describe("company sign-in (SSO)", () => {
     // And she did NOT get a personal company of her own.
     const all = await env.AUTH_DB.prepare("select count(*) as n from member where userId = ?").bind(claims.sub).first<{ n: number }>();
     expect(all?.n).toBe(1);
+  });
+
+  // Step 07, instruction 6: what happens when someone belongs to two companies.
+  describe("in two companies", () => {
+    async function companyWithSso() {
+      const admin = await signUp("Ali", `ali-${crypto.randomUUID()}@example.com`);
+      const orgId = await activeOrg(admin.cookie);
+      const providerId = `kf-${crypto.randomUUID().slice(0, 8)}`;
+      // A domain of its own: the sign-in page finds the provider by the email's domain.
+      const domain = `${providerId}.example`;
+      await ok(await registerProvider(admin.cookie, orgId, providerId, domain), "register provider");
+      const sara = { sub: `entra-${crypto.randomUUID()}`, email: `sara@${domain}`, name: "Sara" };
+      return { orgId, providerId, sara };
+    }
+
+    it("company sign-in starts in the linked company, and the picker still lets them choose the other", async () => {
+      const { orgId, providerId, sara } = await companyWithSso();
+      const { cookie } = await companySignIn(providerId, sara);
+      expect(await activeOrg(cookie)).toBe(orgId);
+      const { user } = await ok(await send("/api/auth/get-session", { headers: { Cookie: cookie } }), "session");
+
+      const zara = await signUpAndConnect("Zara");
+      await env.AUTH_DB.prepare("insert into member (id, organizationId, userId, role, createdAt) values (?, ?, ?, 'admin', ?)")
+        .bind(crypto.randomUUID(), zara.orgId, user.id, new Date().toISOString())
+        .run();
+
+      const first = await connect(cookie, { company: orgId });
+      const second = await connect(cookie, { company: zara.orgId });
+      expect([first.sawPicker, first.orgId]).toEqual([true, orgId]);
+      expect([second.sawPicker, second.orgId]).toEqual([true, zara.orgId]);
+      // One person, two connections, and a role of their own in each company.
+      expect((await callTool("list_company_members", {}, first.token)).isError).toBe(true);
+      expect((await callTool("list_company_members", {}, second.token)).isError).toBeFalsy();
+    });
+
+    it("someone removed here joins again at their next company sign-in, until the identity provider refuses them", async () => {
+      const { orgId, providerId, sara } = await companyWithSso();
+      const { cookie } = await companySignIn(providerId, sara);
+      const { user } = await ok(await send("/api/auth/get-session", { headers: { Cookie: cookie } }), "session");
+      await env.AUTH_DB.prepare("delete from member where userId = ?").bind(user.id).run();
+      await companySignIn(providerId, sara);
+      expect(await membershipsOf(user.id)).toEqual([{ organizationId: orgId, role: "member" }]);
+    });
+
+    it("company sign-in never takes over an older password account with the same email", async () => {
+      const { providerId, sara } = await companyWithSso();
+      const old = await signUp("Sara", sara.email);
+      const before = await membershipsOf(old.userId);
+      const { location } = await companySignIn(providerId, sara);
+      // Refused: that email was never verified, so the account may not be Sara's at all.
+      expect(new URL(location, BASE).searchParams.get("error")).toBe("account not linked");
+      expect(await membershipsOf(old.userId)).toEqual(before);
+    });
   });
 
   it("the admin can update a saved provider (a new client secret); an outsider can't", async () => {
