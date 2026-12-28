@@ -1,4 +1,4 @@
-// The two small pages the OAuth flow needs, served by this Worker.
+// The small pages the OAuth flow needs, served by this Worker.
 // Better Auth redirects the browser here with a signed query string
 // (sig, ba_param and the original request). The page sends that string back
 // as oauth_query, so Better Auth can trust which sign-in request it was.
@@ -126,11 +126,48 @@ document.getElementById("form").addEventListener("submit", async (event) => {
   );
 }
 
+// Shown while connecting, only to people in more than one company. One click makes that
+// company the session's active one, then the OAuth flow goes on to the consent page.
+// Better Auth lists only this person's companies, and refuses any other.
+export function selectCompanyPage(): Response {
+  return page(
+    "Which company?",
+    `<h1>Which company?</h1>
+<p class="muted">The AI app will see this company's data only. To use another company later, connect again and pick it.</p>
+<div id="companies"></div>
+<p id="error" role="alert"></p>
+<script>
+async function choose(organizationId) {
+  try {
+    await post("/api/auth/organization/set-active", { organizationId });
+    const data = await post("/api/auth/oauth2/continue", { postLogin: true });
+    if (data.url) location.href = data.url;
+  } catch (error) { showError(error); }
+}
+async function load() {
+  const response = await fetch("/api/auth/organization/list", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Couldn't load your companies. Start again from the AI app.");
+  const companies = await response.json();
+  if (companies.length === 0) throw new Error("You don't belong to a company here. Ask your company's admin to add you.");
+  for (const company of companies) {
+    const button = document.createElement("button");
+    button.textContent = company.name;
+    button.addEventListener("click", () => choose(company.id));
+    const row = document.createElement("p");
+    row.append(button);
+    document.getElementById("companies").append(row);
+  }
+}
+load().catch(showError);
+</script>`,
+  );
+}
+
 export function consentPage(): Response {
   return page(
     "Allow access to your sales data?",
     `<h1>Allow access to your sales data?</h1>
-<p><strong id="client"></strong> wants to use Stockroom sales as you: read your company's sales data and, if you are an admin, its member list. It can't change anything.</p>
+<p><strong id="client"></strong> wants to use Stockroom sales as you, for <strong id="company">your company</strong> only: read its sales data, add orders and, if you are an admin, see its member list.</p>
 <p>After you answer, you go back to <strong id="redirect"></strong>. If you don't recognise that address, click Deny.</p>
 <p class="muted">App ID: <span id="client-id"></span><br>Requested: <span id="scope"></span></p>
 <button id="allow">Allow</button> <button id="deny">Deny</button>
@@ -151,6 +188,14 @@ document.getElementById("client").textContent = "An AI app";
 fetch("/api/auth/oauth2/public-client?" + new URLSearchParams({ client_id: clientId }), { credentials: "same-origin" })
   .then((r) => (r.ok ? r.json() : null))
   .then((c) => { if (c && c.client_name) document.getElementById("client").textContent = c.client_name; })
+  .catch(() => {});
+// Which company this approval is for: the session's active one.
+Promise.all(["get-session", "organization/list"].map((path) =>
+  fetch("/api/auth/" + path, { headers: { Accept: "application/json" } }).then((r) => r.json())))
+  .then(([current, companies]) => {
+    const company = companies.find((c) => c.id === current.session.activeOrganizationId);
+    if (company) document.getElementById("company").textContent = company.name;
+  })
   .catch(() => {});
 async function answer(accept) {
   try {

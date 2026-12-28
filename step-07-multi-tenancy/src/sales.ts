@@ -4,7 +4,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
-import type { Identity } from "./identity";
+import type { TenantContext } from "./tenant";
 import { forTenant } from "./tenant";
 
 // ---------- The ten business questions ----------
@@ -294,14 +294,14 @@ export function toolError(message: string) {
 
 // Which tool failed, for which company, and Postgres's error code (42P01 means "no
 // such table"). Never the error's text: it can hold a value from somebody's row.
-export function logFailure(tool: string, who: Identity, error: unknown): void {
+export function logFailure(tool: string, who: TenantContext, error: unknown): void {
   const { code, name } = (error ?? {}) as { code?: string; name?: string };
   console.error(`${tool} failed for org:${who.orgId}: ${code ?? name ?? "unknown error"}`);
 }
 
 // Tell the model only what it can act on. A raw database error could show table
 // names, a row or the server's address.
-export function databaseError(tool: string, who: Identity, error: unknown) {
+export function databaseError(tool: string, who: TenantContext, error: unknown) {
   logFailure(tool, who, error);
   return toolError("The sales database didn't answer. Nothing was changed. Try once more; if it fails again, tell the user it is unavailable.");
 }
@@ -311,7 +311,7 @@ export const NO_SALES = "Your company has no sales data in this server yet, so t
 export const READ = { readOnly: true } as const;
 export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
-export function registerSalesTools(server: McpServer, who: Identity): void {
+export function registerSalesTools(server: McpServer, who: TenantContext): void {
   server.registerTool(
     "describe_schema",
     {

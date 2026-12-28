@@ -19,8 +19,8 @@ describe("withDb", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await withDb(env.TEST_OWNER_URL, async (db) => {
       db.emit("error", new Error("connection dropped"));
-    });
-    expect(log).toHaveBeenCalledWith("Neon connection error:", "connection dropped");
+    }, "org:org_A");
+    expect(log).toHaveBeenCalledWith("Neon connection error (org:org_A):", "connection dropped");
     log.mockRestore();
   });
 

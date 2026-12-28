@@ -1,4 +1,4 @@
-// Step 06 (from step 05): sign-in. Better Auth is the server's OAuth "front desk": it signs
+// Sign-in. Better Auth is the server's OAuth "front desk": it signs
 // people in, keeps users, sessions, companies and connected AI apps in D1,
 // and hands out tokens. The /mcp "door" (src/index.ts) checks those tokens.
 //
@@ -180,14 +180,22 @@ export function createAuth(env: AuthEnv) {
         // active company is tied to the user's approval (the consent), and
         // customAccessTokenClaims copies it into the token as org_id.
         postLogin: {
-          page: "/sign-in",
-          // Every user has exactly one company in this step, chosen at sign-in,
-          // so there is no company picker to show.
-          shouldRedirect: () => false,
-          consentReferenceId: ({ session }) => {
+          page: "/select-company",
+          // Show the company picker to anyone in more than one company, or whose
+          // session still points at a company that removed them. isContinuation is
+          // true when they come back FROM the picker: asking again then would send
+          // them round in a loop.
+          shouldRedirect: async ({ user, session, isContinuation }) => {
+            if (isContinuation) return false;
+            const companies = await companiesOf(env.AUTH_DB, user.id);
+            return companies.length > 1 || !companies.includes(String(session.activeOrganizationId));
+          },
+          // The company this approval, and every token made from it, is for. Checked
+          // again here, because the picker is only a page in the person's browser.
+          consentReferenceId: async ({ user, session }) => {
             const orgId = session.activeOrganizationId;
-            if (typeof orgId !== "string" || orgId === "") {
-              throw new Error("This account has no company yet, so it can't connect.");
+            if (typeof orgId !== "string" || !(await companiesOf(env.AUTH_DB, user.id)).includes(orgId)) {
+              throw new APIError("FORBIDDEN", { message: "Pick a company you belong to before you connect." });
             }
             return orgId;
           },
@@ -226,6 +234,15 @@ export function createAuth(env: AuthEnv) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+// The companies this user belongs to right now.
+async function companiesOf(db: D1Database, userId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare("select organizationId from member where userId = ?")
+    .bind(userId)
+    .all<{ organizationId: string }>();
+  return results.map((row) => row.organizationId);
+}
 
 // The company linked to the identity provider this user signs in through,
 // or null if they don't use SSO. Reads Better Auth's account rows (one per

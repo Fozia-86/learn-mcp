@@ -5,7 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
-import type { Identity } from "./identity";
+import type { TenantContext } from "./tenant";
 import { databaseError, Day, hasSales, logFailure, NO_SALES, QUESTIONS, READ, READ_ONLY, Row, toolError } from "./sales";
 import { forTenant } from "./tenant";
 
@@ -226,7 +226,7 @@ async function createOrder(db: Client, orgId: string, input: z.infer<typeof Crea
 
 // ---------- The tools ----------
 
-export function registerOrderTools(server: McpServer, who: Identity): void {
+export function registerOrderTools(server: McpServer, who: TenantContext): void {
   server.registerTool(
     "list_orders",
     {
