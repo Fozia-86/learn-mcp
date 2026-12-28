@@ -43,6 +43,7 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 
 - **The server sends no email.** `invite_member` gives the admin a link to pass on themselves.
 - **Only a verified email can accept.** Without email, the server can't verify an address by itself, so today the operator marks a person's address as verified in D1, after checking that it is theirs. A real client needs an email service first.
+- **A new person needs an account first.** `/invitations` can only sign in. Someone with no account here connects the server once to make one, and then accepts.
 - **A removed person who signs in with company sign-in (SSO) joins again as a member,** because the identity provider still vouches for them. Remove them there too.
 - **Settings have a copy in Workers KV,** which every company shares, also a dedicated one. It holds no sales. If a contract forbids even that, switch the copy off for that company.
 - **A change to the settings can take about a minute to show everywhere,** because KV is not instant. Roles and membership are never cached.
@@ -100,4 +101,15 @@ To check that the suite can fail, four mistakes were planted one at a time: row-
 
 Tested in other files: a demoted admin (`test/tenant-context.test.ts`), and a company whose own database can't be reached (`test/router.test.ts`).
 
-**Not tested:** two real people on the deployed server (instruction 8), and Neon's or Cloudflare's own faults.
+**Not tested:** Neon's or Cloudflare's own faults.
+
+**On the live server (28 December 2026)**
+
+| Tried in Claude or ChatGPT | Answer |
+| --- | --- |
+| Shared company asks for Mega Mart's order 2001 | No order found |
+| Mega Mart asks for the shared company's order 2005 | No order found |
+| One person in both companies picks Mega Mart when connecting | Sees order 2001, as a member |
+| The same person changes Mega Mart's settings | 403 Forbidden |
+| The same person connects again and picks their own company | Order 2001 is not found again |
+| A staff member signs in with company sign-in (Entra) | Lands in the linked company as a member, and the staff list gives 403 |

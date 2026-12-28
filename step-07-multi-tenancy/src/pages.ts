@@ -333,7 +333,13 @@ async function load() {
 }
 $("providerId").addEventListener("input", showCallback);
 $("fill-entra").addEventListener("click", () => {
-  const t = encodeURIComponent($("tenant").value.trim());
+  const t = $("tenant").value.trim();
+  // An empty tenant ID would still build addresses, and Microsoft answers them with a 404.
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) {
+    $("error").textContent = "Paste the Directory (tenant) ID first. It looks like 11111111-2222-3333-4444-555555555555.";
+    return;
+  }
+  $("error").textContent = "";
   $("issuer").value = "https://login.microsoftonline.com/" + t + "/v2.0";
   $("authorizationEndpoint").value = "https://login.microsoftonline.com/" + t + "/oauth2/v2.0/authorize";
   $("tokenEndpoint").value = "https://login.microsoftonline.com/" + t + "/oauth2/v2.0/token";
