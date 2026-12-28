@@ -69,7 +69,7 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 | Company choice at connect | `src/auth.ts` | The sign-in picks one company for the user | A page where a user with two companies picks one (instruction 3) |
 | Order tools: `list_orders`, `get_sales_summary`, `create_order` | `src/orders.ts` | `forTenant(who, ...)`, and `org_id = $1` in every query | Take the tenant context; the router picks the database (instructions 3 and 4) |
 | Sales tools: `describe_schema`, `answer_business_question`, `compare_designs` | `src/sales.ts` | The same | The same |
-| Company tools: members, invitations, `list_my_companies` | `src/company.ts` | D1, filtered by `who.orgId` or `who.userId`. **D1 has no RLS**, so the filter is the only lock | Test it across companies (instruction 7) |
+| Company tools: members, invitations, `list_my_companies` | `src/company.ts` | D1, filtered by `who.orgId` or `who.userId`. **D1 has no RLS**, so the filter is the only lock | Tested across companies in `test/tenancy/` |
 | Company settings | `src/settings.ts` | The company's own Neon database, with RLS | Built in instruction 5 |
 | Database door | `src/tenant.ts`, `src/db.ts` | One Hyperdrive, company set for one transaction | The router chooses the Hyperdrive (instruction 4) |
 | Scripts: migrate, seed, connector password | `scripts/` | One database at a time, from an owner file | A script that migrates every tenant database (instruction 4) |
@@ -80,16 +80,24 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 
 ## Test results
 
-To be filled in by instruction 7, when `test/tenancy/` runs with one shared and one dedicated company. It passes only if every one of these attempts fails:
+`test/tenancy/cross-tenant.test.ts` (instruction 7), run by `npm test`: one shared company and one dedicated company attack each other, so every attack runs in both directions. A test passes only when the attack fails. On 28 December 2026: 25 of 25 passed, and 208 of 208 in the whole suite.
 
-- reading another company's order by a guessed ID, or its members, resources or KV entries
-- a query with its `WHERE` clause removed
-- choosing a company the user doesn't belong to
-- any call after the user is removed, or an admin tool after a demotion
-- a call for a company whose own database can't be reached
+| Attack | What stopped it |
+| --- | --- |
+| Every reading tool, looking for the other company's names or emails | The company from the token, in every query |
+| A guessed order number (`list_orders` with `orderId`) | Same answer as for a number that nobody has |
+| The other company's bookmark (cursor) | A cursor holds a date and a number, never a company |
+| An order for the other company's customer or product | "No customer is called...", as for any unknown name |
+| Removing the other company's admin, or inviting them to find out who they are | Same answers as for a stranger's email |
+| Changing settings, and KV keys with tricks in them | `tenantKey()`: every key starts with `org:<orgId>:` |
+| Queries with their company filter taken out, inside the other company's own database | Row-level security |
+| Naming the other company in a tool's arguments | No tool reads a company or a user from its input |
+| Guessed resources and prompts | The server has none. Adding one fails the suite until it has its own attack |
+| Switching company: the picker's call, a changed session, a changed token | 403, 403 and 401 |
+| Old token, refreshed token and new connection after a removal | Membership is read on every request: 403 for all tools |
 
-## Sources
+To check that the suite can fail, four mistakes were planted one at a time: row-level security off on `orders`, a KV key without the company, a member lookup in every company, and no membership check. Each one was caught.
 
-- [Neon: multitenancy](https://neon.com/docs/guides/multitenancy)
-- [19.7 Shared tables, or a database per company?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/three-ways-to-keep-data-apart/)
-- [18.9 How does one connector serve many companies?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-a-tenant-is/)
+Tested in other files: a demoted admin (`test/tenant-context.test.ts`), and a company whose own database can't be reached (`test/router.test.ts`).
+
+**Not tested:** two real people on the deployed server (instruction 8), and Neon's or Cloudflare's own faults.

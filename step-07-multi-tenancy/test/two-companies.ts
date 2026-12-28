@@ -15,20 +15,22 @@ export const MARK = "ZARA-ONLY";
 // Every tool that writes. Each is tried across companies in its own test.
 export const WRITES = ["create_order", "invite_member", "remove_member", "update_company_settings"];
 
-export async function addSecondCompany(orgId: string): Promise<void> {
-  await withDb(env.TEST_OWNER_URL, async (db) => {
+// mark and url: test/tenancy/ also marks the first company, and puts one company in the
+// dedicated database.
+export async function addSecondCompany(orgId: string, mark = MARK, url = env.TEST_OWNER_URL): Promise<void> {
+  await withDb(url, async (db) => {
     await seedCompany(db, orgId);
-    await db.query(`UPDATE customers  SET name = '${MARK} ' || name, city = '${MARK}' WHERE org_id = $1`, [orgId]);
-    await db.query(`UPDATE categories SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
-    await db.query(`UPDATE products   SET name = '${MARK} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE customers  SET name = '${mark} ' || name, city = '${mark}' WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE categories SET name = '${mark} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE products   SET name = '${mark} ' || name WHERE org_id = $1`, [orgId]);
     await db.query("INSERT INTO company_settings VALUES ($1, 'USD', 3, 999)", [orgId]);
-    await db.query(`UPDATE staging.flat_sales SET customer_name = '${MARK} ' || customer_name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE staging.flat_sales SET customer_name = '${mark} ' || customer_name, customer_city = '${mark}' WHERE org_id = $1`, [orgId]);
   });
 }
 
 // Every tool that reads, with calls that together run every query it has.
 export const READS: Record<string, Record<string, unknown>[]> = {
-  list_orders: [{ limit: 50 }, { customer: "a", product: "e", limit: 50 }],
+  list_orders: [{ limit: 50 }, { orderId: 1055 }, { customer: "a", product: "e", limit: 50 }],
   get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({ groupBy, limit: 50 })),
   answer_business_question: [
     "monthly_revenue", "top_products", "slow_products", "best_customers", "quiet_customers",
@@ -53,7 +55,7 @@ export async function readEverything(user: User): Promise<Record<string, unknown
       const result = await callTool(tool, args, user.token);
       expect(result.isError, `${call} gave no answer: ${result.content?.[0]?.text}`).toBeFalsy();
       const found = result.structuredContent;
-      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? found.companies ?? (found.settings ? [found.settings] : []);
+      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? found.companies ?? found.differences ?? (found.settings ? [found.settings] : []);
       expect(rows.length + (found.sameLabels ?? 0), `${call} found nothing`).toBeGreaterThan(0);
       for (const table of found.tables ?? []) expect(table.rows, `${call} counts no rows in ${table.name}`).toBeGreaterThan(0);
       answers[call] = found;
