@@ -13,11 +13,15 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest(({ inject }) => ({
         config: true,
+        // The AI binding always calls Cloudflare, even from a local Worker. Tests use the
+        // test embedder instead, so they need no login, no network and no allowance.
+        remoteBindings: false,
         miniflare: {
           // Test-only values, so the tests don't need your .dev.vars.
           // http is allowed only on localhost, which is why the tests use it.
           bindings: {
             TEST_MIGRATIONS: migrations,
+            EMBEDDER: "test",
             BETTER_AUTH_SECRET: "test-only-secret-at-least-32-characters-long",
             BETTER_AUTH_URL: "http://localhost",
             // The database that test/neon-setup.ts made for this run, as its owner.

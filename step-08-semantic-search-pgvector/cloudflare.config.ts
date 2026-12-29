@@ -40,6 +40,10 @@ export default defineConfig(({ mode }) => ({
       // Workers KV: short-lived copies of each company's settings, under org:<orgId>:settings.
       // The real settings are in Neon.
       SETTINGS_CACHE: bindings.kv({ id: "582a33faaf134103ac32b1d179cab682" }),
+      // Workers AI: the model that turns text into embeddings (src/embed.ts). It runs at
+      // Cloudflare even under cf dev, so local use counts toward the daily free allowance.
+      AI: bindings.ai(),
+      EMBEDDER: bindings.text("workers-ai"), // the tests set it to "test"
     },
   },
 }));
