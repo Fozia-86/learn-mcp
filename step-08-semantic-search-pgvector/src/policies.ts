@@ -1,4 +1,5 @@
-// A company's policy documents: split one into passages, and store it with its embeddings.
+// A company's policy documents: split one into passages, store it with its embeddings,
+// and find the passages nearest to a question.
 // npm run embed uses this from your computer; an admin's tool uses it from instruction 6 on.
 import type { Client } from "pg";
 import { type Embedder, toVector } from "./embed.ts";
@@ -72,4 +73,30 @@ export async function savePolicy(
     [orgId, documentId, passages.map((p) => p.line), passages.map((p) => p.content), embeddings.map(toVector), model],
   );
   return { replaced: old.rowCount === 1 };
+}
+
+export interface FoundPassage {
+  document: string; // the title
+  documentId: string;
+  line: number;
+  content: string;
+  similarity: number; // 1 is the same meaning
+}
+const NEAREST = 3; // passages per answer: enough to be useful, few enough to read
+
+// <=> is the cosine distance, so 1 - distance is the similarity. The query names the
+// company itself, and row-level security checks it again. Only embeddings from the same
+// model as the question are compared. line breaks a tie, so the order never changes.
+export async function nearestPassages(db: Client, orgId: string, embedding: number[], model: string): Promise<FoundPassage[]> {
+  const { rows } = await db.query<FoundPassage>(
+    `SELECT d.title AS document, p.document_id AS "documentId", p.line, p.content,
+            round((1 - (p.embedding <=> $2::vector))::numeric, 3)::float8 AS similarity
+       FROM policy_passages AS p
+       JOIN policy_documents AS d ON d.org_id = p.org_id AND d.document_id = p.document_id
+      WHERE p.org_id = $1 AND p.embedding_model = $3
+      ORDER BY p.embedding <=> $2::vector, p.document_id, p.line
+      LIMIT ${NEAREST}`,
+    [orgId, toVector(embedding), model],
+  );
+  return rows;
 }

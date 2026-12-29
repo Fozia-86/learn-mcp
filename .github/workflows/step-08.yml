@@ -1,0 +1,47 @@
+# Checks step 08 on every push that changes it: types, all tests, and the question set
+# of evals/retrieval.json (test/retrieval.test.ts). No secrets and no Cloudflare login:
+# the tests use the test embedder, and a Postgres that exists only for this run.
+name: step-08
+
+on:
+  push:
+    paths: ["step-08-semantic-search-pgvector/**", ".github/workflows/step-08.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read # it may read the code, and nothing else
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: only-for-this-run
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Like Neon's owner role: not a superuser, because row-level security never stops one.
+      # Only a superuser may add pgvector, so it goes into the template of every new database.
+      - name: Prepare Postgres
+        env:
+          PGPASSWORD: only-for-this-run
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE neondb_owner LOGIN PASSWORD 'test' CREATEDB CREATEROLE BYPASSRLS"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -d template1 -c "CREATE EXTENSION vector"
+      - run: npm test
+        env:
+          TEST_POSTGRES_URL: postgresql://neondb_owner:test@localhost:5432/postgres

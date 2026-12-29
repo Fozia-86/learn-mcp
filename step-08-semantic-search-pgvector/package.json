@@ -15,6 +15,7 @@
     "db:seed": "node scripts/seed.ts",
     "db:connector": "node scripts/connector-password.ts",
     "embed": "node scripts/embed.ts",
+    "eval:retrieval": "node evals/retrieval.ts",
     "db:hyperdrive": "node scripts/create-hyperdrive.ts",
     "plant-bug": "node scripts/plant-bug.ts"
   },

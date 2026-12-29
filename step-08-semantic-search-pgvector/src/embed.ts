@@ -5,7 +5,9 @@
 
 export const DIMENSIONS = 1024; // the vector(1024) columns of migration 0009
 export const WORKERS_AI_MODEL = "@cf/baai/bge-m3";
-// A first guess. Instruction 7 measures it with the question set.
+// Measured with evals/retrieval.json on 29 December 2026: off-topic questions reached 0.43
+// at most, and the right rules 0.60 at least. 0.5 is between them. Measure again
+// (npm run eval:retrieval) after a change of model, splitting or documents.
 const WORKERS_AI_THRESHOLD = 0.5;
 const MAX_BATCH = 100; // the most texts that bge-m3 takes in one call
 

@@ -1,7 +1,7 @@
 # Lesson progress (bookmark, not graded)
 
 - Current step: 08, search by meaning with pgvector
-- Last finished: instruction 3 (pgvector, the passages tables, migration 0009 on both databases)
-- Next: instruction 4, embed the documents (run the tests, make a Workers AI token, npm run embed)
+- Last finished: instruction 6 (add_policy_document, admins only)
+- Next: instruction 7, measure the search (npm run eval:retrieval with the real model, then choose the threshold)
 - Still open in step 07: teacher talk, practice from question 2, own lines in NOTES.md, tag, form
-- Check again: "no tenants row" means the shared database; similarity is like marks (higher is closer); the column length must match the model
+- Check again: "no tenants row" means the shared database; similarity is like marks (higher is closer)

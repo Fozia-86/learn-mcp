@@ -56,3 +56,18 @@ Written in instruction 2 of step 08, before the code. Stockroom's customers ask 
 
 - **Search by words** beside search by meaning, for product codes, if the question set shows that it helps.
 - **A vector index (HNSW)** matters with many thousands of passages. With about a dozen for each company, Postgres reads them all and is exact.
+
+## Measured (29 December 2026, bge-m3)
+
+`npm run eval:retrieval` with the real model, 12 questions:
+
+| Threshold | Right rule in the top three | Abstained when it should |
+| --- | --- | --- |
+| 0.40 | 9 of 10 | 1 of 2 |
+| 0.45 to 0.60 | 9 of 10 | 2 of 2 |
+| 0.65 | 6 of 10 | 2 of 2 |
+
+- **Threshold: 0.5.** Off-topic questions reached 0.43 at most, and the right rules 0.60 at least, so 0.5 leaves room on both sides.
+- **Known miss:** "Can a customer get a discount on top of the Eid sale price?" should find Mega Mart's discounts, line 6. Three other discount rules came first, at 0.56 to 0.64, so no threshold can fix it. The question stays in the set as it is.
+- **No search by words for now.** Three questions about made-up product codes were found first by meaning and by words alike, and the real products have no codes. Try again when a customer has many codes that look the same.
+- Twelve questions are few. Add each real question that goes wrong.

@@ -10,11 +10,10 @@ import type { Client } from "pg";
 import { z } from "zod";
 import { adminsOnly } from "./company";
 import { createEmbedder, toVector } from "./embed";
-import { embedPassages, LIMITS, savePolicy, splitPolicy, tooLarge } from "./policies";
+import { embedPassages, LIMITS, nearestPassages, savePolicy, splitPolicy, tooLarge } from "./policies";
 import { databaseError, logFailure, READ, READ_ONLY, toolError } from "./sales";
 import { forTenant, type TenantContext } from "./tenant";
 
-const NEAREST = 3; // passages per answer: enough to be useful, few enough to read
 const NOT_COVERED =
   "The company's policies don't cover this question. Tell the user that the policies don't cover it, and suggest asking a manager. Don't answer from general knowledge.";
 
@@ -28,7 +27,6 @@ const PassageOut = z.object({
   content: z.string().describe("The rule, word for word"),
   similarity: z.number().describe("How near it is to the question: 1 is the same meaning"),
 });
-type PassageOut = z.infer<typeof PassageOut>;
 const SearchOutput = z.object({
   abstained: z.boolean().describe("true when no passage is near enough to the question"),
   message: z.string(),
@@ -67,23 +65,6 @@ const AddOutput = z.object({
   passages: z.number().describe("How many rules were stored"),
   replaced: z.boolean().describe("true when an older version was replaced"),
 });
-
-// <=> is the cosine distance, so 1 - distance is the similarity. The query names the
-// company itself, and row-level security checks it again. Only embeddings from the same
-// model as the question are compared. line breaks a tie, so the order never changes.
-export async function nearestPassages(db: Client, orgId: string, embedding: number[], model: string): Promise<PassageOut[]> {
-  const { rows } = await db.query<PassageOut>(
-    `SELECT d.title AS document, p.document_id AS "documentId", p.line, p.content,
-            round((1 - (p.embedding <=> $2::vector))::numeric, 3)::float8 AS similarity
-       FROM policy_passages AS p
-       JOIN policy_documents AS d ON d.org_id = p.org_id AND d.document_id = p.document_id
-      WHERE p.org_id = $1 AND p.embedding_model = $3
-      ORDER BY p.embedding <=> $2::vector, p.document_id, p.line
-      LIMIT ${NEAREST}`,
-    [orgId, toVector(embedding), model],
-  );
-  return rows;
-}
 
 async function nearestProducts(db: Client, orgId: string, embedding: number[], model: string, limit: number): Promise<ProductOut[]> {
   const { rows } = await db.query<ProductOut>(

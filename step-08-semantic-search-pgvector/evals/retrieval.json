@@ -1,0 +1,14 @@
+[
+  { "company": "noor-traders", "question": "Is it OK to take back a packet after the customer opened it?", "expected": "returns:4" },
+  { "company": "noor-traders", "question": "What discount can I offer a new customer?", "expected": "discounts:3" },
+  { "company": "noor-traders", "question": "How many days does a customer have to pay an invoice?", "expected": "credit-terms:3" },
+  { "company": "noor-traders", "question": "A box arrived broken. How quickly must they tell us?", "expected": "returns:5" },
+  { "company": "noor-traders", "question": "A big client wants 15% off. Who can say yes to that?", "expected": "discounts:5" },
+  { "company": "noor-traders", "question": "How many holidays do our staff get each year?", "expected": "abstain" },
+  { "company": "mega-mart", "question": "Can we refund something that was already unsealed?", "expected": "returns:4" },
+  { "company": "mega-mart", "question": "What discount can I offer a new customer?", "expected": "discounts:3" },
+  { "company": "mega-mart", "question": "What happens if a buyer pays us late?", "expected": "credit-terms:6" },
+  { "company": "mega-mart", "question": "How many days does a customer have to pay an invoice?", "expected": "credit-terms:3" },
+  { "company": "mega-mart", "question": "Can a customer get a discount on top of the Eid sale price?", "expected": "discounts:6" },
+  { "company": "mega-mart", "question": "What is the wifi password in the warehouse?", "expected": "abstain" }
+]
