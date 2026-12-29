@@ -55,7 +55,6 @@ Written in instruction 2 of step 08, before the code. Stockroom's customers ask 
 ## Later, only if needed
 
 - **Search by words** beside search by meaning, for product codes, if the question set shows that it helps.
-- **A vector index (HNSW)** matters with many thousands of passages. With about a dozen for each company, Postgres reads them all and is exact.
 
 ## Measured (29 December 2026, bge-m3)
 
@@ -71,3 +70,11 @@ Written in instruction 2 of step 08, before the code. Stockroom's customers ask 
 - **Known miss:** "Can a customer get a discount on top of the Eid sale price?" should find Mega Mart's discounts, line 6. Three other discount rules came first, at 0.56 to 0.64, so no threshold can fix it. The question stays in the set as it is.
 - **No search by words for now.** Three questions about made-up product codes were found first by meaning and by words alike, and the real products have no codes. Try again when a customer has many codes that look the same.
 - Twelve questions are few. Add each real question that goes wrong.
+
+## The index and the cost
+
+- **The HNSW index exists (migration 0010), but Postgres doesn't use it yet.** `npm run db:explain` showed a sequential scan of 12 passages in 0.126 ms. That is fast and exact.
+- **When it starts to matter:** when one company has many thousands of passages. The index finds near passages without reading them all, but it can miss one. In the shared database Postgres can first pick the company's own rows by the primary key, so a big dedicated company needs the index before the small ones do.
+- **The trap:** the index gives the nearest passages of all companies, and the company filter comes after. In a trial with 5,000 passages, a search that was made to use the index found none of a company's 250. So the search sets `hnsw.iterative_scan`, which makes Postgres go on looking.
+- **Storage:** about 14 MB for 1,000 passages, index included (measured with 5,000 random passages: 27 MB of table and 39 MB of index).
+- **Workers AI:** 1,000 passages of about 40 tokens are 40,000 tokens. At $0.012 per million tokens that is about $0.0005, and it is inside the free daily allowance.

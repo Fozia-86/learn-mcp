@@ -88,6 +88,10 @@ const NEAREST = 3; // passages per answer: enough to be useful, few enough to re
 // company itself, and row-level security checks it again. Only embeddings from the same
 // model as the question are compared. line breaks a tie, so the order never changes.
 export async function nearestPassages(db: Client, orgId: string, embedding: number[], model: string): Promise<FoundPassage[]> {
+  // Only matters when Postgres uses the HNSW index (migration 0010). The index gives the
+  // nearest passages of ALL companies, and the company filter then drops most of them, so
+  // a search could end with fewer than three, or none. This makes it go on looking.
+  await db.query("SET LOCAL hnsw.iterative_scan = 'strict_order'");
   const { rows } = await db.query<FoundPassage>(
     `SELECT d.title AS document, p.document_id AS "documentId", p.line, p.content,
             round((1 - (p.embedding <=> $2::vector))::numeric, 3)::float8 AS similarity
