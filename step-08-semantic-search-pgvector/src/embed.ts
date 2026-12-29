@@ -5,10 +5,13 @@
 
 export const DIMENSIONS = 1024; // the vector(1024) columns of migration 0009
 export const WORKERS_AI_MODEL = "@cf/baai/bge-m3";
+// A first guess. Instruction 7 measures it with the question set.
+const WORKERS_AI_THRESHOLD = 0.5;
 const MAX_BATCH = 100; // the most texts that bge-m3 takes in one call
 
 export interface Embedder {
   model: string; // saved beside every embedding, so a search never compares two models
+  threshold: number; // the lowest similarity that counts as an answer; each model has its own
   embed(texts: string[]): Promise<number[][]>;
 }
 
@@ -31,6 +34,7 @@ export function checkVectors(vectors: unknown, expected: number): number[][] {
 export function workersAiEmbedder(run: (text: string[]) => Promise<unknown>): Embedder {
   return {
     model: WORKERS_AI_MODEL,
+    threshold: WORKERS_AI_THRESHOLD,
     async embed(texts) {
       const vectors: number[][] = [];
       for (let start = 0; start < texts.length; start += MAX_BATCH) {
@@ -77,6 +81,7 @@ function place(word: string): number {
 
 export const testEmbedder: Embedder = {
   model: "test-embedder-v1",
+  threshold: 0.3,
   embed: async (texts) =>
     texts.map((text) => {
       const vector = Array<number>(DIMENSIONS).fill(0);

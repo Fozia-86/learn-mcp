@@ -1,8 +1,9 @@
-// Step 07: the sales server for many companies. Business data is in Neon Postgres,
+// Step 08: the sales server for many companies, now with search by meaning. Business data is in Neon Postgres,
 // sign-in data in D1. src/tenant.ts decides which company a request is for.
 // Tools (the model picks): list_orders, get_sales_summary and create_order
 // (src/orders.ts),
 // describe_schema, answer_business_question and compare_designs (src/sales.ts),
+// search_sales_policy and find_products (src/search.ts),
 // and the company tools: members, invitations and settings (src/company.ts).
 // The notes tools of steps 2 to 4 are gone: this server now answers from sales data.
 import { env } from "cloudflare:workers";
@@ -14,6 +15,7 @@ import { registerCompanyTools } from "./company";
 import { registerOrderTools } from "./orders";
 import { consentPage, invitationsPage, selectCompanyPage, signInPage, ssoSetupPage } from "./pages";
 import { registerSalesTools } from "./sales";
+import { registerSearchTools } from "./search";
 import { resolveTenant, tenantFrom } from "./tenant";
 
 // ---------- The server: a fresh McpServer for every request ----------
@@ -28,6 +30,7 @@ function createServer(context: McpRequestContext): McpServer {
 
   registerOrderTools(server, who);
   registerSalesTools(server, who);
+  registerSearchTools(server, who);
   registerCompanyTools(server, who, auth);
 
   return server;

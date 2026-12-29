@@ -10,7 +10,7 @@ import { withDb } from "../src/db";
 import { tenantKey } from "../src/tenant";
 import { callTool } from "./helpers";
 import { signUpAndConnect } from "./oauth";
-import { addSecondCompany, MARK, readEverything, type User } from "./two-companies";
+import { addPolicy, addSecondCompany, MARK, readEverything, type User } from "./two-companies";
 
 let ali: User;
 let withLock: Record<string, unknown>;
@@ -23,7 +23,10 @@ const MANY_CALLS = 120_000;
 beforeAll(async () => {
   ali = await signUpAndConnect("Ali");
   const zara = await signUpAndConnect("Zara");
-  await withDb(env.TEST_OWNER_URL, (db) => seedCompany(db, ali.orgId));
+  await withDb(env.TEST_OWNER_URL, async (db) => {
+    await seedCompany(db, ali.orgId);
+    await addPolicy(db, ali.orgId, "Opened items cannot be returned.");
+  });
   await addSecondCompany(zara.orgId);
   withLock = await readEverything(ali);
   connectAs({ connectionString: env.TEST_OWNER_URL });

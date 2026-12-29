@@ -3,8 +3,10 @@
 import { env } from "cloudflare:workers";
 import type { Client } from "pg";
 import { expect } from "vitest";
+import { embedCompany } from "../db/embed-company";
 import { seedCompany } from "../db/seed-company";
 import { withDb } from "../src/db";
+import { testEmbedder } from "../src/embed";
 import { callTool } from "./helpers";
 import { signUpAndConnect } from "./oauth";
 
@@ -16,15 +18,10 @@ export const MARK = "ZARA-ONLY";
 // Every tool that writes. Each is tried across companies in its own test.
 export const WRITES = ["create_order", "invite_member", "remove_member", "update_company_settings"];
 
-// A returns policy with one rule. Its embedding is 1,024 ones: enough to test who can
-// see the row. What a search finds is tested with the test embedder.
+// A returns policy with one rule, and an embedding for it and for every product. Call it
+// after the products have their final names, because the embeddings are made from them.
 export async function addPolicy(db: Client, orgId: string, rule: string): Promise<void> {
-  await db.query("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, 'returns', 'Returns policy')", [orgId]);
-  await db.query(
-    `INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model)
-     VALUES ($1, 'returns', 1, $2, array_fill(1, ARRAY[1024])::vector, 'test')`,
-    [orgId, rule],
-  );
+  await embedCompany(db, orgId, [{ documentId: "returns", text: `# Returns policy\n\n1. ${rule}` }], testEmbedder);
 }
 
 // mark and url: test/tenancy/ also marks the first company, and puts one company in the
@@ -53,6 +50,8 @@ export const READS: Record<string, Record<string, unknown>[]> = {
   compare_designs: [
     "revenue_by_city", "best_customers", "top_products", "revenue_by_category", "monthly_revenue",
   ].map((question) => ({ question })),
+  search_sales_policy: [{ question: "Can opened items be returned?" }],
+  find_products: [{ description: "something sweet for tea", limit: 10 }],
   list_company_members: [{}],
   list_my_companies: [{}],
   get_company_settings: [{}],
@@ -68,7 +67,7 @@ export async function readEverything(user: User): Promise<Record<string, unknown
       const result = await callTool(tool, args, user.token);
       expect(result.isError, `${call} gave no answer: ${result.content?.[0]?.text}`).toBeFalsy();
       const found = result.structuredContent;
-      const rows = found.orders ?? found.rows ?? found.tables ?? found.members ?? found.companies ?? found.differences ?? (found.settings ? [found.settings] : []);
+      const rows = found.orders ?? found.rows ?? found.passages ?? found.products ?? found.tables ?? found.members ?? found.companies ?? found.differences ?? (found.settings ? [found.settings] : []);
       expect(rows.length + (found.sameLabels ?? 0), `${call} found nothing`).toBeGreaterThan(0);
       for (const table of found.tables ?? []) expect(table.rows, `${call} counts no rows in ${table.name}`).toBeGreaterThan(0);
       answers[call] = found;
