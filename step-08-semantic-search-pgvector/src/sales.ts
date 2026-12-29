@@ -116,7 +116,7 @@ const COMPARISON_NAMES = Object.keys(COMPARISONS) as [Comparison, ...Comparison[
 const TABLES = {
   customers: "One row per customer. A customer's city is stored here once.",
   categories: "One row per product category.",
-  products: "One row per product, with today's price.",
+  products: "One row per product, with today's price and a description. description_embedding is the description as numbers, for search by meaning.",
   orders: "One row per order: who ordered and when.",
   order_items:
     "One row per product inside an order. unit_price is a copy on purpose: the price on the day of the sale, which must not change when products.price does.",
@@ -181,7 +181,9 @@ const CompareOutput = z.object({
 async function describeSchema(db: Client, orgId: string) {
   const { rows: columns } = await db.query<{ table: string; name: string; type: string; required: boolean }>(
     `SELECT CASE table_schema WHEN 'public' THEN table_name ELSE table_schema || '.' || table_name END AS table,
-            column_name AS name, data_type AS type, is_nullable = 'NO' AS required
+            column_name AS name,
+            -- An add-on's type, such as pgvector's vector, is "USER-DEFINED" in data_type.
+            CASE data_type WHEN 'USER-DEFINED' THEN udt_name ELSE data_type END AS type, is_nullable = 'NO' AS required
        FROM information_schema.columns
       WHERE table_schema IN ('public', 'staging')
       ORDER BY table_name, ordinal_position`,

@@ -10,7 +10,7 @@ export const DEMO_ORG = "org_demo";
 const TABLES = [
   ["customers", "customer_id, name, email, city"],
   ["categories", "category_id, name"],
-  ["products", "product_id, category_id, name, price"],
+  ["products", "product_id, category_id, name, price, description"],
   ["orders", "order_id, customer_id, order_date"],
   ["order_items", "order_id, product_id, quantity, unit_price"],
   // The messy sheet too, so compare_designs has both designs to compare.

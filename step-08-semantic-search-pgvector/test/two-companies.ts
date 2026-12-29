@@ -1,6 +1,7 @@
 // Shared by data-matrix.test.ts and query-check.test.ts: two companies that use the
 // SAME customer, product and order numbers, and one example call for every tool.
 import { env } from "cloudflare:workers";
+import type { Client } from "pg";
 import { expect } from "vitest";
 import { seedCompany } from "../db/seed-company";
 import { withDb } from "../src/db";
@@ -15,6 +16,17 @@ export const MARK = "ZARA-ONLY";
 // Every tool that writes. Each is tried across companies in its own test.
 export const WRITES = ["create_order", "invite_member", "remove_member", "update_company_settings"];
 
+// A returns policy with one rule. Its embedding is 1,024 ones: enough to test who can
+// see the row. What a search finds is tested with the test embedder.
+export async function addPolicy(db: Client, orgId: string, rule: string): Promise<void> {
+  await db.query("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, 'returns', 'Returns policy')", [orgId]);
+  await db.query(
+    `INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model)
+     VALUES ($1, 'returns', 1, $2, array_fill(1, ARRAY[1024])::vector, 'test')`,
+    [orgId, rule],
+  );
+}
+
 // mark and url: test/tenancy/ also marks the first company, and puts one company in the
 // dedicated database.
 export async function addSecondCompany(orgId: string, mark = MARK, url = env.TEST_OWNER_URL): Promise<void> {
@@ -22,7 +34,8 @@ export async function addSecondCompany(orgId: string, mark = MARK, url = env.TES
     await seedCompany(db, orgId);
     await db.query(`UPDATE customers  SET name = '${mark} ' || name, city = '${mark}' WHERE org_id = $1`, [orgId]);
     await db.query(`UPDATE categories SET name = '${mark} ' || name WHERE org_id = $1`, [orgId]);
-    await db.query(`UPDATE products   SET name = '${mark} ' || name WHERE org_id = $1`, [orgId]);
+    await db.query(`UPDATE products   SET name = '${mark} ' || name, description = '${mark} ' || description WHERE org_id = $1`, [orgId]);
+    await addPolicy(db, orgId, `${mark} Opened items can be returned within 30 days.`);
     await db.query("INSERT INTO company_settings VALUES ($1, 'USD', 3, 999)", [orgId]);
     await db.query(`UPDATE staging.flat_sales SET customer_name = '${mark} ' || customer_name, customer_city = '${mark}' WHERE org_id = $1`, [orgId]);
   });
