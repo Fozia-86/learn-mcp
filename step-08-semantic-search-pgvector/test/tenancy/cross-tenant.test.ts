@@ -131,6 +131,17 @@ describe.each([
     expect(await settings(target.user)).toEqual(before); // from the database
   });
 
+  it("adding a document under the same name replaces only the caller's own", async () => {
+    const ask = async (user: SignedIn) => (await callTool("search_sales_policy", { question: "Can opened items be returned?" }, user.token)).structuredContent;
+    const mine = `${companies[attackerTier].mark} Opened items are welcome back.`;
+    const before = await ask(target.user);
+    expect(before.passages[0].content).toContain(target.mark);
+    const added = await callTool("add_policy_document", { documentId: "returns", text: `# Returns policy\n1. ${mine}` }, me.token);
+    expect(added.structuredContent.replaced).toBe(true); // the caller had one with this name too
+    expect((await ask(me)).passages.map((p: { content: string }) => p.content)).toEqual([mine]);
+    expect(await ask(target.user)).toEqual(before);
+  });
+
   it("every KV key belongs to one company, and no name can be bent into another's", async () => {
     await callTool("get_company_settings", {}, me.token);
     await callTool("get_company_settings", {}, target.user.token);
@@ -152,7 +163,7 @@ describe.each([
       withDb(target.hyperdrive.connectionString, (db) =>
         companyTransaction(db, orgId, () => work(async (query, values) => (await db.query(query, values)).rows), { readOnly: true }),
       );
-    for (const table of ["orders", "order_items", "customers", "products", "categories", "company_settings", "staging.flat_sales"]) {
+    for (const table of ["orders", "order_items", "customers", "products", "categories", "company_settings", "staging.flat_sales", "policy_documents", "policy_passages"]) {
       const theirs = `SELECT 1 FROM ${table} WHERE org_id = '${target.user.orgId}'`;
       expect((await run(target.user.orgId, (sql) => sql(theirs))).length, `${table} is empty: nothing to steal`).toBeGreaterThan(0);
       expect(await run(me.orgId, (sql) => sql(theirs)), table).toEqual([]);

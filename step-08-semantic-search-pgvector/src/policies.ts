@@ -8,6 +8,22 @@ export interface Passage {
   content: string;
 }
 
+// Small enough for one call to the model, one short transaction, and the table's own
+// limit of 2,000 characters for a rule.
+export const LIMITS = { characters: 20_000, rules: 100, ruleCharacters: 2_000, titleCharacters: 120 };
+
+// null when the document fits, or a message that says what is too large and what to do.
+export function tooLarge(text: string, { title, passages }: { title: string; passages: Passage[] }): string | null {
+  const n = (value: number) => value.toLocaleString("en");
+  const split = "Split it into smaller documents, each with its own ID.";
+  if (text.length > LIMITS.characters) return `The document is too large: ${n(text.length)} characters, and the limit is ${n(LIMITS.characters)}. ${split}`;
+  if (title.length > LIMITS.titleCharacters) return `The title is too long: ${n(title.length)} characters, and the limit is ${n(LIMITS.titleCharacters)}.`;
+  if (passages.length > LIMITS.rules) return `The document is too large: ${n(passages.length)} rules, and the limit is ${n(LIMITS.rules)}. ${split}`;
+  const long = passages.find((passage) => passage.content.length > LIMITS.ruleCharacters);
+  if (long) return `The rule on line ${long.line} is too long: ${n(long.content.length)} characters, and the limit is ${n(LIMITS.ruleCharacters)}. Split it into shorter rules.`;
+  return null;
+}
+
 // One numbered rule = one passage, because a rule is what an answer cites. The first line
 // that starts with # is the title. Other text, such as an introduction, is not a rule.
 export function splitPolicy(text: string): { title: string; passages: Passage[] } {
@@ -44,10 +60,10 @@ export async function savePolicy(
   orgId: string,
   documentId: string,
   { title, passages, embeddings, model }: { title: string; passages: Passage[]; embeddings: number[][]; model: string },
-): Promise<void> {
+): Promise<{ replaced: boolean }> {
   if (embeddings.length !== passages.length) throw new Error("Every passage needs an embedding.");
   // The old passages go with the old document (ON DELETE CASCADE).
-  await db.query("DELETE FROM policy_documents WHERE org_id = $1 AND document_id = $2", [orgId, documentId]);
+  const old = await db.query("DELETE FROM policy_documents WHERE org_id = $1 AND document_id = $2", [orgId, documentId]);
   await db.query("INSERT INTO policy_documents (org_id, document_id, title) VALUES ($1, $2, $3)", [orgId, documentId, title]);
   await db.query(
     `INSERT INTO policy_passages (org_id, document_id, line, content, embedding, embedding_model)
@@ -55,4 +71,5 @@ export async function savePolicy(
        FROM unnest($3::int[], $4::text[], $5::text[]) AS p (line, content, embedding)`,
     [orgId, documentId, passages.map((p) => p.line), passages.map((p) => p.content), embeddings.map(toVector), model],
   );
+  return { replaced: old.rowCount === 1 };
 }

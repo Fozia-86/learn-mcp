@@ -16,7 +16,7 @@ export type User = Awaited<ReturnType<typeof signUpAndConnect>>;
 export const MARK = "ZARA-ONLY";
 
 // Every tool that writes. Each is tried across companies in its own test.
-export const WRITES = ["create_order", "invite_member", "remove_member", "update_company_settings"];
+export const WRITES = ["add_policy_document", "create_order", "invite_member", "remove_member", "update_company_settings"];
 
 // A returns policy with one rule, and an embedding for it and for every product. Call it
 // after the products have their final names, because the embeddings are made from them.

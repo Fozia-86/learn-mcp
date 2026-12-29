@@ -3,11 +3,14 @@
 //
 //   search_sales_policy   the company's rules, with their source, or "not covered"
 //   find_products         products by what they are for, not by their name
+//   add_policy_document   admins add a document, or replace it with a new version
 import { env } from "cloudflare:workers";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
+import { adminsOnly } from "./company";
 import { createEmbedder, toVector } from "./embed";
+import { embedPassages, LIMITS, savePolicy, splitPolicy, tooLarge } from "./policies";
 import { databaseError, logFailure, READ, READ_ONLY, toolError } from "./sales";
 import { forTenant, type TenantContext } from "./tenant";
 
@@ -44,6 +47,26 @@ const ProductOut = z.object({
   similarity: z.number().describe("How near it is to the request: 1 is the same meaning"),
 });
 type ProductOut = z.infer<typeof ProductOut>;
+
+const AddInput = z.object({
+  documentId: z
+    .string()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use small letters, numbers and hyphens, such as credit-terms")
+    .max(60)
+    .describe("A short, fixed name for the document, such as returns or credit-terms. Use the same one again to replace the document"),
+  text: z
+    .string()
+    .min(1)
+    .describe(
+      `The whole document. Its first line is the title, such as # Returns policy, and each rule is on a numbered line, such as 1. Opened items cannot be returned. At most ${LIMITS.characters} characters and ${LIMITS.rules} rules`,
+    ),
+});
+const AddOutput = z.object({
+  documentId: z.string(),
+  title: z.string(),
+  passages: z.number().describe("How many rules were stored"),
+  replaced: z.boolean().describe("true when an older version was replaced"),
+});
 
 // <=> is the cosine distance, so 1 - distance is the similarity. The query names the
 // company itself, and row-level security checks it again. Only embeddings from the same
@@ -141,6 +164,50 @@ export function registerSearchTools(server: McpServer, who: TenantContext): void
         };
       } catch (error) {
         return databaseError("find_products", who, error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "add_policy_document",
+    {
+      title: "Add or replace a policy document (admins only)",
+      description:
+        "Store one of the company's policy documents, so that search_sales_policy can find its rules. If the company already has a document with this documentId, the new text replaces ALL of it: rules that are not in the new text are gone. Only company admins may use this; for members it returns a 403 error. Pass the user's document word for word: don't write, shorten or improve a rule yourself. Before you replace a document, tell the user and ask them to confirm.",
+      inputSchema: AddInput,
+      outputSchema: AddOutput,
+      // Destructive, because a new version removes the old one. Sending it twice changes nothing more.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ documentId, text }) => {
+      const refused = adminsOnly(who, "add_policy_document");
+      if (refused) return refused;
+      let policy: ReturnType<typeof splitPolicy>;
+      try {
+        policy = splitPolicy(text);
+      } catch (error) {
+        return toolError(`Nothing was stored. ${(error as Error).message}`); // our own words, from splitPolicy
+      }
+      const problem = tooLarge(text, policy);
+      if (problem) return toolError(`Nothing was stored. ${problem}`);
+
+      const { title, passages } = policy;
+      let embeddings: number[][];
+      try {
+        embeddings = await embedPassages(embedder, title, passages);
+      } catch (error) {
+        logFailure("add_policy_document", who, error);
+        return toolError("The model that reads the document didn't answer. Nothing was stored, and an older version is still in use. Try once more later.");
+      }
+      try {
+        // One transaction: a search sees the old version or the new one, never half of each.
+        const { replaced } = await forTenant(who, (db) => savePolicy(db, who.orgId, documentId, { title, passages, embeddings, model: embedder.model }));
+        return {
+          content: [{ type: "text", text: `${replaced ? "Replaced" : "Added"} "${title}" (${documentId}) with ${passages.length} rule(s). They can be searched now.` }],
+          structuredContent: { documentId, title, passages: passages.length, replaced },
+        };
+      } catch (error) {
+        return databaseError("add_policy_document", who, error);
       }
     },
   );

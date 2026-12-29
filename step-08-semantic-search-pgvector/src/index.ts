@@ -3,7 +3,7 @@
 // Tools (the model picks): list_orders, get_sales_summary and create_order
 // (src/orders.ts),
 // describe_schema, answer_business_question and compare_designs (src/sales.ts),
-// search_sales_policy and find_products (src/search.ts),
+// search_sales_policy, find_products and add_policy_document (src/search.ts),
 // and the company tools: members, invitations and settings (src/company.ts).
 // The notes tools of steps 2 to 4 are gone: this server now answers from sales data.
 import { env } from "cloudflare:workers";

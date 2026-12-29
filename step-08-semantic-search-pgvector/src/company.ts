@@ -30,7 +30,7 @@ const SettingsInput = Settings.partial().refine((changes) => Object.values(chang
 
 // The role check runs on EVERY call, inside the handler. Hiding a tool from a list would
 // not stop a client that calls it by name. who.role was read from D1 for this request.
-function adminsOnly(who: TenantContext, tool: string) {
+export function adminsOnly(who: TenantContext, tool: string) {
   if (who.role === "admin") return null;
   return toolError(`403 Forbidden: ${tool} is only for company admins, and your role is member. Ask an admin of your company to do it.`);
 }
