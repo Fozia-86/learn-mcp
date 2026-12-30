@@ -268,7 +268,7 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
     {
       title: "List orders",
       description:
-        "List the user's company's orders, newest first, one page at a time: number, date, customer, city, how many products and the total. Filter by order number, dates, customer name or product name. Use this when the user wants to see or find single orders. If nextCursor is not null there are more: ask for the next page only if the user needs it. Don't add up pages to get totals: use get_sales_summary for that. Money is in Pakistani rupees.",
+        "Show the user's company's orders as a table they can sort and page through, newest first: number, date, customer, city, how many products and the total. Filter by order number, dates, customer name or product name. Use this when the user wants to see, look through or find single orders, such as 'show me the last orders of Rabia Cafe'. The user sees the rows, so don't repeat them: add one or two short remarks. If the user says there is no table, write the rows out. If nextCursor is not null there are more: the table's Next button loads them, so ask for the next page only if you need it yourself. Don't add up pages to get totals: use get_sales_summary for that. Money is in Pakistani rupees.",
       inputSchema: ListOrdersInput,
       outputSchema: ListOrdersOutput,
       annotations: READ_ONLY,
@@ -327,7 +327,7 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
     {
       title: "Summarize sales",
       description:
-        "Get the user's company's sales totals by month, product or customer, plus the total for the whole period. Use this for questions such as 'how much did we sell each month' or 'who are our top customers'. Set from and to for a period. To see single orders use list_orders, and for other sales questions use answer_business_question. Money is in Pakistani rupees.",
+        "Show the user's company's sales as a bar chart by month, product or customer, with the total for the whole period. Use this to compare groups or see a trend, such as 'how did sales go each month' or 'who are our top customers', and also when the user wants just one total: then answer with the number. The user sees the bars, so don't repeat every number: say what stands out. Set from and to for a period. To see single orders use list_orders, and for other sales questions use answer_business_question. Money is in Pakistani rupees.",
       inputSchema: SummaryInput,
       outputSchema: SummaryOutput,
       annotations: READ_ONLY,

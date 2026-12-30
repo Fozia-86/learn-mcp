@@ -12,9 +12,9 @@ export const SALES_CHART = "ui://stockroom/sales-chart.html";
 export const ORDER_FORM = "ui://stockroom/order-form.html";
 
 const PAGES = [
-  { uri: ORDERS_TABLE, name: "Orders table", description: "Shows the orders that list_orders found", html: ordersTable },
-  { uri: SALES_CHART, name: "Sales chart", description: "Shows the totals that get_sales_summary found as bars", html: salesChart },
-  { uri: ORDER_FORM, name: "Order form", description: "Lets the user fill in a new order, check it and save it with create_order", html: orderForm },
+  { uri: ORDERS_TABLE, name: "Orders table", description: "A table of single orders, ten at a time, that the user can sort and page through. Opened by list_orders", html: ordersTable },
+  { uri: SALES_CHART, name: "Sales chart", description: "Sales totals as bars, by month, product or customer, with buttons to switch. Opened by get_sales_summary", html: salesChart },
+  { uri: ORDER_FORM, name: "Order form", description: "A form to pick a customer, products and quantities, check a summary and save the order. Opened by open_order_form", html: orderForm },
 ];
 
 export function registerWidgets(server: McpServer): void {

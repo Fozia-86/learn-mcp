@@ -48,6 +48,21 @@ Sorting the rows already on the screen needs no call.
 - **Size:** at most 50 orders or 50 groups in one result.
 - **Saving:** the Save button is off while a save is running, so one press makes one order.
 
+## Which prompt opens which widget
+
+The model reads the tool descriptions and picks. These prompts test the choice:
+
+| Prompt | Should open | Why |
+| --- | --- | --- |
+| Show me the latest orders of Rabia Cafe | OrdersTable | single orders to look through |
+| How did our sales go month by month? | SalesChart | groups to compare |
+| Who are our top customers? | SalesChart | groups to compare |
+| I want to add a new order | OrderForm | details are missing, so the person picks them |
+| Record an order for Rabia Cafe: 3 Honey 500g | no widget, `create_order` | every detail is already there |
+| What discount does a new shop get? | no widget, `search_sales_policy` | one rule, so text is enough |
+
+A wrong choice is mended in the description, not in the prompt: the person shouldn't have to learn our tools' names.
+
 ## Fozia's decisions
 
 - **The table shows 10 orders, with a Next button.** Orders stay easy to read and to find, and the screen doesn't get messy.
