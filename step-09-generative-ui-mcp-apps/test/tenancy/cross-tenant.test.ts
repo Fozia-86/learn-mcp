@@ -186,10 +186,24 @@ describe.each([
     }
   });
 
-  it("the server has no resources or prompts that could be guessed", async () => {
+  it("the ui:// pages are the same for every company and hold nobody's data", async () => {
+    // Step 9's widgets are the only resources. Any other resource fails here, and needs
+    // an attack of its own.
+    const { result } = await mcp("resources/list", {}, undefined, me.token);
+    expect(result.resources.length).toBeGreaterThan(0);
+    for (const { uri } of result.resources as { uri: string }[]) {
+      expect(uri).toMatch(/^ui:\/\/stockroom\//);
+      const read = async (token: string) => (await mcp("resources/read", { uri }, uri, token)).result.contents[0].text as string;
+      const mine = await read(me.token);
+      expect(mine === (await read(target.user.token)), uri).toBe(true);
+      expect(mine.includes(target.user.orgId), uri).toBe(false);
+    }
+  });
+
+  it("the server has no templates or prompts, and no resource address that could be guessed", async () => {
     // It has offered none since step 5. If one is added, this fails, and the new one
     // needs an attack of its own here.
-    for (const method of ["resources/list", "resources/templates/list", "prompts/list"]) {
+    for (const method of ["resources/templates/list", "prompts/list"]) {
       const { result, error } = await mcp(method, {}, undefined, me.token);
       expect(error ?? Object.values(result).find(Array.isArray), method).toSatisfy((x: unknown) => (Array.isArray(x) ? x.length === 0 : Boolean(x)));
     }

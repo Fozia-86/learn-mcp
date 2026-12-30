@@ -1,0 +1,17 @@
+/* Colours and fonts come from the AI app when it sends them (the --color-* and --font-*
+   names are part of the MCP Apps standard). The value after each comma is ours, for an
+   app that sends none. light-dark() picks the first in light mode, the second in dark. */
+:root {
+  color-scheme: light dark;
+  --text: var(--color-text-primary, light-dark(#1f1f1f, #ececec));
+  --muted: var(--color-text-secondary, light-dark(#5c5c5c, #b0b0b0));
+  --line: var(--color-border-primary, light-dark(#d9d9d9, #4a4a4a));
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  color: var(--text);
+  background: transparent;
+  font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+}
