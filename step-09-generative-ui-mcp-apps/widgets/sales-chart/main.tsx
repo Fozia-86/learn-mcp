@@ -54,6 +54,8 @@ function SalesChart() {
             {group.title}
           </button>
         ))}
+        {/* A new grouping travels to the server and back, so say that something is happening. */}
+        <span role="status">{loading ? "Loading…" : ""}</span>
       </nav>
       {problem && <p role="alert">{problem}</p>}
       {rows.length === 0 ? (

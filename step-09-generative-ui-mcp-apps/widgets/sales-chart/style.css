@@ -10,7 +10,12 @@
 nav {
   display: flex;
   gap: 8px;
+  align-items: center;
   padding-bottom: 12px;
+}
+
+nav span {
+  color: var(--muted);
 }
 
 nav button[aria-pressed="true"] {

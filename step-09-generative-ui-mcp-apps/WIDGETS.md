@@ -42,6 +42,7 @@ Sorting the rows already on the screen needs no call.
 
 - **Company:** a page holds no data of its own and never sends a company ID. Every tool it calls checks the company again, on every call.
 - **Text fallback:** the tool's text answer stays complete, for apps that show no screens.
+- **No promise of a screen:** the model can't tell whether the app shows the page, so its own answer is complete without it and never says "the table above".
 - **Untrusted names:** customer and product names are shown as text by React, never as HTML.
 - **States:** loading, empty, error and full, each with its own message.
 - **Look:** the AI app's colours and fonts, light and dark. Never colour alone to give a meaning, and everything works with a keyboard.
