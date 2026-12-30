@@ -8,7 +8,7 @@ import react from "@vitejs/plugin-react";
 import { build } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-const WIDGETS = ["orders-table"];
+const WIDGETS = ["orders-table", "sales-chart", "order-form"];
 const root = path.join(import.meta.dirname, "..", "widgets");
 
 for (const name of WIDGETS) {

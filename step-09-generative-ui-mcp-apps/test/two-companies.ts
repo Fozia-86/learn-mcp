@@ -42,6 +42,7 @@ export async function addSecondCompany(orgId: string, mark = MARK, url = env.TES
 export const READS: Record<string, Record<string, unknown>[]> = {
   list_orders: [{ limit: 50 }, { orderId: 1055 }, { customer: "a", product: "e", limit: 50 }],
   get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({ groupBy, limit: 50 })),
+  open_order_form: [{}],
   answer_business_question: [
     "monthly_revenue", "top_products", "slow_products", "best_customers", "quiet_customers",
     "revenue_by_category", "revenue_by_city", "biggest_orders", "average_order_value", "price_changes",
