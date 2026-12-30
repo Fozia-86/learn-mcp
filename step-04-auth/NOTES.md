@@ -82,7 +82,7 @@
    ```bash
    npm install
    ```
-2. Run tests (43 tests):
+2. Run tests (42 tests):
    ```bash
    npm test
    ```
@@ -92,18 +92,7 @@
 
 ## Practice Questions
 
-**Score: 13/15**
-
-My answers: 1A, 2C, 3D, 4A, 5B, 6C, 7A, 8D, 9C, 10B, 11B, 12D, 13C, 14B, 15A
-
-**What I got wrong:**
-
-- **Q1: correct answer B (I wrote A).** On the first call with no token, the server answers `401` with a `WWW-Authenticate` header pointing to its protected-resource metadata, so Claude knows where to sign in. I saw exactly this with `curl.exe` on my live server. A `200` with "paste an access key" never starts sign-in and asks the user for a shared secret. I knew it was B; I marked A by mistake.
-  - Pehli call bina token: `401` + header jo reception ka pata batata hai. `200` ka matlab "sab theek", is se sign-in shuru hi nahi hota.
-  - Read: [18.3 Where does the app send you to sign in?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/finding-the-door/)
-- **Q10: correct answer A (I wrote B).** When an IT admin decides once which employees may use the connector, with no consent screen for each employee, that is Enterprise-Managed Authorization (the company's identity provider gives an ID-JAG). A long-lived refresh token still makes every employee click Allow once, so the decision stays with each person, not with IT.
-  - IT ek baar faisla kare aur kisi ko Allow na dabana pade: ye Enterprise-Managed Authorization hai. Refresh token mein har shakhs ko pehli baar khud Allow dabana padta hai.
-  - Read: [20.13 How does a company decide which employees connect?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/employees-through-their-company/)
+(My answers and what I got wrong.)
 
 ---
 
@@ -115,6 +104,6 @@ Video link: (add here)
 
 ## Reflection
 
-- **What I learned:** I learned how OAuth and Better Auth work in MCP, why a shared key isn't enough, how per-user keys (`org:<orgId>:user:<userId>:note:<id>`) and server role checks keep data separate, and how signing in through Claude's connector consent flow ties each call to a real user.
-- **What was hard and how I got past it:** At first I mixed up Better Auth and SSO, and on Microsoft Entra I mixed up the ID and secret value; re-entering the secret value and updating the SSO code to overwrite existing entries when the same name repeats got it working.
-- **What I will learn next on my own:** Re-read Field guide F3 to solidify the difference between Better Auth and SSO, and walk through auth.ts or index.ts line by line so every plugin and auth check is clear.
+- **What I learned:**
+- **What was hard and how I got past it:**
+- **What I will learn next on my own:**
