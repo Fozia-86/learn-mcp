@@ -1,11 +1,18 @@
 /* Colours and fonts come from the AI app when it sends them (the --color-* and --font-*
    names are part of the MCP Apps standard). The value after each comma is ours, for an
-   app that sends none. light-dark() picks the first in light mode, the second in dark. */
+   app that sends none. The app also says light or dark, which becomes data-theme here. */
 :root {
-  color-scheme: light dark;
-  --text: var(--color-text-primary, light-dark(#1f1f1f, #ececec));
-  --muted: var(--color-text-secondary, light-dark(#5c5c5c, #b0b0b0));
-  --line: var(--color-border-primary, light-dark(#d9d9d9, #4a4a4a));
+  --text: var(--color-text-primary, #1f1f1f);
+  --muted: var(--color-text-secondary, #5c5c5c);
+  --line: var(--color-border-primary, #d9d9d9);
+  --focus: var(--color-ring-primary, #1a66d6);
+}
+
+:root[data-theme="dark"] {
+  --text: var(--color-text-primary, #ececec);
+  --muted: var(--color-text-secondary, #b0b0b0);
+  --line: var(--color-border-primary, #4a4a4a);
+  --focus: var(--color-ring-primary, #8ab4f8);
 }
 
 body {
@@ -14,4 +21,25 @@ body {
   color: var(--text);
   background: transparent;
   font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--border-radius-md, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Keyboard users must see where they are. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

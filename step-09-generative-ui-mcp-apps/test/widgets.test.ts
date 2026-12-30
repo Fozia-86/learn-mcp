@@ -23,3 +23,11 @@ describe("the ui:// pages", () => {
     expect((await mcpResponse("resources/read", { uri: PAGE }, PAGE, null)).status).toBe(401);
   });
 });
+
+describe("list_orders", () => {
+  it("points to the orders table, and to a page that exists", async () => {
+    const { result } = await mcp("tools/list");
+    const tool = result.tools.find((t: { name: string }) => t.name === "list_orders");
+    expect(tool._meta.ui.resourceUri).toBe(PAGE);
+  });
+});

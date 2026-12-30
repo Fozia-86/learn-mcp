@@ -2,12 +2,14 @@
 // get_sales_summary returns totals, and create_order records a new order. The
 // answers stay small, because a long one fills the model's context and buries
 // the user's question.
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
 import type { TenantContext } from "./tenant";
 import { databaseError, Day, hasSales, logFailure, NO_SALES, QUESTIONS, READ, READ_ONLY, Row, toolError } from "./sales";
 import { forTenant } from "./tenant";
+import { ORDERS_TABLE } from "./widgets";
 
 // ---------- The cursor: a bookmark ----------
 // It remembers the last order on the page: its date and its number. The next page
@@ -229,7 +231,8 @@ async function createOrder(db: Client, orgId: string, input: z.infer<typeof Crea
 // ---------- The tools ----------
 
 export function registerOrderTools(server: McpServer, who: TenantContext): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_orders",
     {
       title: "List orders",
@@ -238,6 +241,9 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
       inputSchema: ListOrdersInput,
       outputSchema: ListOrdersOutput,
       annotations: READ_ONLY,
+      // The pointer: show this page with the result. An app without screens ignores it
+      // and uses the text answer below.
+      _meta: { ui: { resourceUri: ORDERS_TABLE } },
     },
     async (input) => {
       const after = input.cursor ? readCursor(input.cursor) : undefined;

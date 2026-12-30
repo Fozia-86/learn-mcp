@@ -12,8 +12,13 @@ export function errorText(result: ToolResult): string | null {
   return result.content?.find((part) => part.type === "text")?.text ?? "Something went wrong. Please try again.";
 }
 
-export function useWidget<Data>(name: string): { app: App | null; data: Data | null; error: string | null } {
+// data is the tool's result. input is what the model asked the tool for, such as the dates,
+// so a page can ask for the next part with the same filters.
+type Widget<Data> = { app: App | null; data: Data | null; input: Record<string, unknown>; error: string | null };
+
+export function useWidget<Data>(name: string): Widget<Data> {
   const [data, setData] = useState<Data | null>(null);
+  const [input, setInput] = useState<Record<string, unknown>>({});
   const [failed, setFailed] = useState<string | null>(null);
 
   const { app, error } = useApp({
@@ -21,6 +26,7 @@ export function useWidget<Data>(name: string): { app: App | null; data: Data | n
     capabilities: {},
     // Set before the page says hello to the app, so a fast result is never missed.
     onAppCreated: (created) => {
+      created.ontoolinput = (call) => setInput(call.arguments ?? {});
       created.ontoolresult = (result) => {
         const problem = errorText(result);
         setFailed(problem);
@@ -31,5 +37,5 @@ export function useWidget<Data>(name: string): { app: App | null; data: Data | n
   });
   useHostStyles(app, app?.getHostContext());
 
-  return { app, data, error: error ? "This page couldn't connect to the AI app." : failed };
+  return { app, data, input, error: error ? "This page couldn't connect to the AI app." : failed };
 }
