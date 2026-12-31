@@ -46,6 +46,7 @@ The rule: a description says what the tool does and any rule that must hold on e
 | :--- | :--- | :--- |
 | "Use this before you talk about a weak month" | Moved from `get_company_settings` to step 2 of the skill | It is a step in a job. The description keeps the fact: a month below the threshold counts as weak |
 | Compare the month with the company's target, and name who signs off | Added to the skill, steps 2 and 5 | It joins two skills and `get_sales_summary` |
+| One chart in a review, not three: products and customers come from `answer_business_question` | In the skill, step 3 | Every `get_sales_summary` call opens its own chart, and one chart already has buttons for product and customer. They use the chart's own dates, so all three months |
 | The order settings, totals, orders, review | Only in the skill | It needs three tools |
 | "For totals use `get_sales_summary`", "to see single orders use `list_orders`" | Stays in the descriptions | It helps the model pick the right tool, with or without the skill |
 | "Write an answer that is complete without the table" | Stays in the descriptions | It must hold on every call, because some apps show no widget |

@@ -11,7 +11,8 @@ Use this server's tools for every number. Never guess one, and never add up numb
 | :--- | :--- | :--- |
 | 2 | `get_company_settings` | The company's threshold for a weak month |
 | 2 | the `company-playbook` skill, if this server lists it | The company's sales target, product terms and sign-off steps |
-| 3 | `get_sales_summary` | Every total, and the comparison with the month before |
+| 3 | `get_sales_summary` | The month's total and the month before it, with the one chart to show |
+| 3 | `answer_business_question` | The best products and customers, as numbers without a chart |
 | 4 | `list_orders` | Single orders, to explain a total |
 
 ## 1. Agree on the month
@@ -27,8 +28,10 @@ If this server lists a `company-playbook` skill, load it too. If it isn't listed
 ## 3. Get the totals
 
 1. Call `get_sales_summary` with `groupBy: "month"`, from the first day of the month two months before M to the last day of M. This is the chart to show. It gives M and the month before it.
-2. Call `get_sales_summary` with `groupBy: "product"` for M only, `limit: 5`.
-3. Call `get_sales_summary` with `groupBy: "customer"` for M only, `limit: 5`.
+2. Call `answer_business_question` with `question: "top_products"` for M only, `limit: 5`.
+3. Call `answer_business_question` with `question: "best_customers"` for M only, `limit: 5`.
+
+Call `get_sales_summary` only once: every call opens another chart, and that chart already has buttons for product and customer.
 
 If M has no sales, say so and stop here.
 
