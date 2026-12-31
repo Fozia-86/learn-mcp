@@ -1,0 +1,92 @@
+/* One colour, because all the bars show the same thing: revenue. */
+:root {
+  --bar: #257de0;
+}
+
+:root[data-theme="dark"] {
+  --bar: #338ced;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 12px;
+}
+
+nav span {
+  color: var(--muted);
+}
+
+nav button[aria-pressed="true"] {
+  border-color: var(--text);
+  font-weight: 600;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+
+caption span,
+.note {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+tbody th {
+  width: 26%;
+  padding: 4px 10px 4px 0;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+td {
+  padding: 4px 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+}
+
+/* The bar starts at nothing and grows, so twice the sales is twice the length. */
+.bar {
+  flex: 0 1 0;
+  height: 18px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bar);
+}
+
+/* Every amount takes the same room, or a longer number would shorten its bar. */
+.amount {
+  flex: none;
+  width: 96px;
+  padding-left: 8px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read by a screen reader, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 520px) {
+  tbody th {
+    width: 32%;
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "products": [
+    { "name": "Water filter KF-2201", "description": "Replacement water filter for kitchen taps." },
+    { "name": "Water filter KF-2210", "description": "Replacement water filter for kitchen taps." },
+    { "name": "Water filter KF-2212", "description": "Replacement water filter for kitchen taps." },
+    { "name": "Water filter KF-2120", "description": "Replacement water filter for kitchen taps." },
+    { "name": "Water filter KF-1220", "description": "Replacement water filter for kitchen taps." }
+  ],
+  "questions": [
+    { "question": "What does KF-2210 cost?", "expected": "Water filter KF-2210" },
+    { "question": "Do we sell the KF-2212?", "expected": "Water filter KF-2212" },
+    { "question": "I need ten KF-1220", "expected": "Water filter KF-1220" }
+  ]
+}
