@@ -20,13 +20,14 @@ beforeAll(async () => {
   await withDb(env.TEST_OWNER_URL, async (db) => {
     await seedCompany(db, ali.orgId);
     await db.query("INSERT INTO company_settings (org_id) VALUES ($1)", [ali.orgId]);
+    await db.query("INSERT INTO company_playbook (org_id) VALUES ($1)", [ali.orgId]);
     await addPolicy(db, ali.orgId, "Opened items cannot be returned.");
   });
   aliAlone = await readEverything(ali);
   await addSecondCompany(zara.orgId);
 }, MANY_CALLS);
 
-const TABLES = ["customers", "categories", "products", "orders", "order_items", "staging.flat_sales", "company_settings", "policy_documents", "policy_passages"];
+const TABLES = ["customers", "categories", "products", "orders", "order_items", "staging.flat_sales", "company_settings", "company_playbook", "policy_documents", "policy_passages"];
 
 // Work as the connector role, with one company set, and undo everything after.
 class Undo extends Error {}
@@ -61,6 +62,7 @@ describe("every table", () => {
     ["products", "(org_id, category_id, name, price) VALUES ($1, 1, 'Planted', 1)"],
     ["orders", "(org_id, customer_id, order_date) VALUES ($1, 1, '2026-12-26')"],
     ["company_settings", "(org_id) VALUES ($1)"],
+    ["company_playbook", "(org_id) VALUES ($1)"],
     ["order_items", "(org_id, order_id, product_id, quantity, unit_price) VALUES ($1, 1055, 1, 1, 1)"],
     ["policy_documents", "(org_id, document_id, title) VALUES ($1, 'planted', 'Planted')"],
     ["policy_passages", "(org_id, document_id, line, content, embedding, embedding_model) VALUES ($1, 'returns', 2, 'Planted', array_fill(1, ARRAY[1024])::vector, 'test')"],
@@ -108,7 +110,7 @@ describe("the rules around the rows (lesson 19.10)", () => {
          JOIN pg_attribute AS a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped
         WHERE c.relkind IN ('r', 'p') AND ${OURS}`,
     );
-    expect(tables).toHaveLength(14);
+    expect(tables).toHaveLength(15);
     const rule = "(org_id = current_setting('app.tenant_id'::text, true))";
     for (const { name, ...lock } of tables) {
       // '*' is every command, {0} is every role.

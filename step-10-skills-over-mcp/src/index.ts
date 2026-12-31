@@ -14,6 +14,7 @@ import { createAuth, mcpResourceUrl } from "./auth";
 import { registerCompanyTools } from "./company";
 import { registerOrderTools } from "./orders";
 import { consentPage, invitationsPage, selectCompanyPage, signInPage, ssoSetupPage } from "./pages";
+import { registerPlaybookTool } from "./playbook";
 import { registerSalesTools } from "./sales";
 import { registerSearchTools } from "./search";
 import { resolveTenant, tenantFrom } from "./tenant";
@@ -34,6 +35,7 @@ function createServer(context: McpRequestContext): McpServer {
   registerSalesTools(server, who);
   registerSearchTools(server, who);
   registerCompanyTools(server, who, auth);
+  registerPlaybookTool(server, who);
   registerWidgets(server);
   registerSkills(server, who);
 

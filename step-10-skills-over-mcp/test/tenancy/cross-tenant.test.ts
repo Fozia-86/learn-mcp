@@ -163,7 +163,7 @@ describe.each([
       withDb(target.hyperdrive.connectionString, (db) =>
         companyTransaction(db, orgId, () => work(async (query, values) => (await db.query(query, values)).rows), { readOnly: true }),
       );
-    for (const table of ["orders", "order_items", "customers", "products", "categories", "company_settings", "staging.flat_sales", "policy_documents", "policy_passages"]) {
+    for (const table of ["orders", "order_items", "customers", "products", "categories", "company_settings", "company_playbook", "staging.flat_sales", "policy_documents", "policy_passages"]) {
       const theirs = `SELECT 1 FROM ${table} WHERE org_id = '${target.user.orgId}'`;
       expect((await run(target.user.orgId, (sql) => sql(theirs))).length, `${table} is empty: nothing to steal`).toBeGreaterThan(0);
       expect(await run(me.orgId, (sql) => sql(theirs)), table).toEqual([]);
@@ -198,6 +198,36 @@ describe.each([
       expect(mine === (await read(target.user.token)), uri).toBe(true);
       expect(mine.includes(target.user.orgId), uri).toBe(false);
     }
+  });
+
+  it("each company gets only its own playbook, through every way to a skill", async () => {
+    const PLAYBOOK = "skill://company-playbook/SKILL.md";
+    const everyWay = async (token: string) => {
+      const list = (await mcp("skills/list", {}, undefined, token)).result;
+      const get = (await mcp("skills/get", { uri: PLAYBOOK }, PLAYBOOK, token)).result;
+      const read = (await mcp("resources/read", { uri: PLAYBOOK }, PLAYBOOK, token)).result;
+      return { list, get, read };
+    };
+    // At the same time, so a mix-up between two running requests would show here too.
+    const [mine, theirs] = await Promise.all([everyWay(me.token), everyWay(target.user.token)]);
+    expect(theirs.read.contents[0].text).toContain(target.mark); // there is something to steal
+    expect(JSON.stringify(mine)).not.toContain(target.mark);
+    // The list holds no company text, but its fingerprint would show the wrong playbook.
+    const digest = (list: { skills: { uri: string; resources: { digest: string }[] }[] }) => list.skills.find((skill) => skill.uri === PLAYBOOK)?.resources[0].digest;
+    expect(digest(mine.list)).toBeTruthy();
+    expect(digest(mine.list)).not.toBe(digest(theirs.list));
+    for (const answer of [...Object.values(mine), ...Object.values(theirs)]) expect(answer.cacheScope).toBe("private");
+  });
+
+  it("changing the playbook changes only the caller's company", async () => {
+    const PLAYBOOK = "skill://company-playbook/SKILL.md";
+    const read = async (token: string) => (await mcp("resources/read", { uri: PLAYBOOK }, PLAYBOOK, token)).result.contents[0].text;
+    const before = await read(target.user.token);
+    const other = { orgId: target.user.orgId, org_id: target.user.orgId };
+    const saved = await callTool("update_company_playbook", { monthlyTarget: 123456, ...other }, me.token);
+    expect(saved.isError).toBeFalsy();
+    expect(await read(me.token)).toContain("> 123456");
+    expect(await read(target.user.token)).toBe(before);
   });
 
   it("the only template is the skills' one, and no address can be guessed", async () => {

@@ -4,6 +4,8 @@
 // app may keep the answer.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension, skillEntry } from "@modelcontextprotocol/server/ext/skills";
+import { playbookSkill, readPlaybook } from "./playbook";
+import { logFailure } from "./sales";
 import monthlySalesReview from "./skills/monthly-sales-review/SKILL.md?raw";
 import type { TenantContext } from "./tenant";
 
@@ -15,9 +17,17 @@ const SHARED: Record<string, Files> = {
   "monthly-sales-review": { "SKILL.md": monthlySalesReview },
 };
 
-// Every skill this caller may see. `who` comes from the token, never from the address.
-async function skillsFor(_who: TenantContext): Promise<Record<string, Files>> {
-  return SHARED;
+// Every skill this caller may see. `who` comes from the token, and the playbook's address
+// has no company in it, so nobody can ask for another company's.
+async function skillsFor(who: TenantContext): Promise<Record<string, Files>> {
+  try {
+    const playbook = await readPlaybook(who);
+    return playbook ? { ...SHARED, "company-playbook": { "SKILL.md": playbookSkill(playbook) } } : SHARED;
+  } catch (error) {
+    logFailure("company-playbook", who, error);
+    // An error, not a shorter list: the app would think that the playbook was removed.
+    throw new Error("The skills can't be read right now. Try again in a minute.");
+  }
 }
 
 export function registerSkills(server: McpServer, who: TenantContext): void {

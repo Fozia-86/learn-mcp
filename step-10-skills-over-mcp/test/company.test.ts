@@ -163,6 +163,7 @@ it("a member gets a clear 403 from every admin tool, and nothing changes", async
     ["invite_member", { email: "friend@example.com", role: "admin" }],
     ["remove_member", { email: ali.email }],
     ["update_company_settings", { currency: "USD" }],
+    ["update_company_playbook", { monthlyTarget: 1 }],
   ] as const) {
     const result = await callTool(tool, args, member.token);
     expect(result.isError, tool).toBe(true);

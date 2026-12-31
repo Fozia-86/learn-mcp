@@ -16,7 +16,7 @@ export type User = Awaited<ReturnType<typeof signUpAndConnect>>;
 export const MARK = "ZARA-ONLY";
 
 // Every tool that writes. Each is tried across companies in its own test.
-export const WRITES = ["add_policy_document", "create_order", "invite_member", "remove_member", "update_company_settings"];
+export const WRITES = ["add_policy_document", "create_order", "invite_member", "remove_member", "update_company_playbook", "update_company_settings"];
 
 // A returns policy with one rule, and an embedding for it and for every product. Call it
 // after the products have their final names, because the embeddings are made from them.
@@ -34,6 +34,7 @@ export async function addSecondCompany(orgId: string, mark = MARK, url = env.TES
     await db.query(`UPDATE products   SET name = '${mark} ' || name, description = '${mark} ' || description WHERE org_id = $1`, [orgId]);
     await addPolicy(db, orgId, `${mark} Opened items can be returned within 30 days.`);
     await db.query("INSERT INTO company_settings VALUES ($1, 'USD', 3, 999)", [orgId]);
+    await db.query("INSERT INTO company_playbook VALUES ($1, 777, '[]', $2)", [orgId, JSON.stringify([`${mark} manager checks every discount`])]);
     await db.query(`UPDATE staging.flat_sales SET customer_name = '${mark} ' || customer_name, customer_city = '${mark}' WHERE org_id = $1`, [orgId]);
   });
 }
