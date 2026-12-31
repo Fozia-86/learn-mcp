@@ -196,7 +196,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
     {
       title: "Get company settings",
       description:
-        "Show the settings of the user's company: currency, the month its financial year starts, and its monthly sales threshold. Use this before you talk about 'this financial year' or a weak month. Everyone in the company may read them.",
+        "Show the settings of the user's company: currency, the month its financial year starts, and its monthly sales threshold (a month below it counts as weak). Use this when the user asks about the settings or about 'this financial year'. Everyone in the company may read them.",
       inputSchema: z.object({}),
       outputSchema: SettingsOutput,
       annotations: READ_ONLY,

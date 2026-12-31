@@ -72,11 +72,13 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 | Sales tools: `describe_schema`, `answer_business_question`, `compare_designs` | `src/sales.ts` | The same | The same |
 | Company tools: members, invitations, `list_my_companies` | `src/company.ts` | D1, filtered by `who.orgId` or `who.userId`. **D1 has no RLS**, so the filter is the only lock | Tested across companies in `test/tenancy/` |
 | Company settings | `src/settings.ts` | The company's own Neon database, with RLS | Built in instruction 5 |
+| Company playbook | `src/playbook.ts` | `forTenant(who, ...)`, with RLS on `company_playbook`. Only an admin can change it | Built in step 10 |
+| Skills | `src/skills.ts` | The list, the entry and the text are made for each request from `who`. The address `skill://company-playbook/SKILL.md` names no company. Answers are `private` | Built in step 10 |
 | Database door | `src/tenant.ts`, `src/db.ts` | One Hyperdrive, company set for one transaction | The router chooses the Hyperdrive (instruction 4) |
 | Scripts: migrate, seed, connector password | `scripts/` | One database at a time, from an owner file | A script that migrates every tenant database (instruction 4) |
 | Logs | `src/sales.ts`, `src/db.ts` | Tool errors name the company. Connection errors don't | Name company, user and request ID, never rows or tokens (instruction 3) |
 | Workers KV | `src/settings.ts` | A copy of the settings for 5 minutes at most, under `org:<orgId>:settings`, only through `tenantKey()` | Built in instruction 5 |
-| Resources and prompts | none since step 05 | | Any new one gets the same tenant context (instruction 3) |
+| Resources and prompts | widgets (step 09, no company data) and skills (step 10) | | Any new one gets the same tenant context (instruction 3) |
 | Background work | none yet | | `TenantEnvelope`, re-checked when the work runs (type in instruction 3, used from step 12) |
 
 ## Test results
