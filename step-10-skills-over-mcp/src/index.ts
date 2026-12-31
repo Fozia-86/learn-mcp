@@ -1,4 +1,4 @@
-// Step 09: the sales server for many companies, now with screens (src/widgets.ts). Business data is in Neon Postgres,
+// Step 10: the sales server for many companies, with screens (src/widgets.ts) and skills (src/skills.ts). Business data is in Neon Postgres,
 // sign-in data in D1. src/tenant.ts decides which company a request is for.
 // Tools (the model picks): list_orders, get_sales_summary and create_order
 // (src/orders.ts),
@@ -17,6 +17,7 @@ import { consentPage, invitationsPage, selectCompanyPage, signInPage, ssoSetupPa
 import { registerSalesTools } from "./sales";
 import { registerSearchTools } from "./search";
 import { resolveTenant, tenantFrom } from "./tenant";
+import { registerSkills } from "./skills";
 import { registerWidgets } from "./widgets";
 
 // ---------- The server: a fresh McpServer for every request ----------
@@ -34,6 +35,7 @@ function createServer(context: McpRequestContext): McpServer {
   registerSearchTools(server, who);
   registerCompanyTools(server, who, auth);
   registerWidgets(server);
+  registerSkills(server, who);
 
   return server;
 }

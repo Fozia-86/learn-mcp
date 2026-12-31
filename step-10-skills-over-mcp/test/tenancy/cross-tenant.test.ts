@@ -200,15 +200,15 @@ describe.each([
     }
   });
 
-  it("the server has no templates or prompts, and no resource address that could be guessed", async () => {
-    // It has offered none since step 5. If one is added, this fails, and the new one
-    // needs an attack of its own here.
-    for (const method of ["resources/templates/list", "prompts/list"]) {
-      const { result, error } = await mcp(method, {}, undefined, me.token);
-      expect(error ?? Object.values(result).find(Array.isArray), method).toSatisfy((x: unknown) => (Array.isArray(x) ? x.length === 0 : Boolean(x)));
-    }
+  it("the only template is the skills' one, and no address can be guessed", async () => {
+    // The skills template (step 10) has no company in it. Anything else that is added
+    // fails here, and needs an attack of its own.
+    const { result } = await mcp("resources/templates/list", {}, undefined, me.token);
+    expect(result.resourceTemplates.map((template: { uriTemplate: string }) => template.uriTemplate)).toEqual(["skill://{+path}"]);
+    const prompts = await mcp("prompts/list", {}, undefined, me.token);
+    expect(prompts.error ?? prompts.result.prompts).toSatisfy((x: unknown) => (Array.isArray(x) ? x.length === 0 : Boolean(x)));
     const { orgId } = target.user;
-    for (const uri of [`org://${orgId}/settings`, `org:${orgId}:settings`, `note://${orgId}/1`, `notes://${orgId}`, `ui://${orgId}/orders`]) {
+    for (const uri of [`org://${orgId}/settings`, `org:${orgId}:settings`, `note://${orgId}/1`, `notes://${orgId}`, `ui://${orgId}/orders`, `skill://${orgId}/SKILL.md`, `skill://${orgId}/company-playbook/SKILL.md`]) {
       expect((await mcp("resources/read", { uri }, uri, me.token)).error, uri).toBeTruthy();
     }
     expect((await mcp("prompts/get", { name: orgId }, orgId, me.token)).error).toBeTruthy();
