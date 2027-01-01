@@ -7,6 +7,7 @@ import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
+import { limited } from "./rate-limit";
 import type { TenantContext } from "./tenant";
 import { databaseError, Day, hasSales, logFailure, NO_SALES, QUESTIONS, READ, READ_ONLY, Row, toolError } from "./sales";
 import { forTenant } from "./tenant";
@@ -402,7 +403,7 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
       // It writes, but only adds: nothing that exists is changed or removed.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (input) => {
+    limited(who, "create_order", async (input) => {
       try {
         const order = await forTenant(who, (db) => createOrder(db, who.orgId, input));
         return { content: [{ type: "text", text: orderText(order) }], structuredContent: order };
@@ -413,6 +414,6 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
         // nothing was saved. A blind second try could record the order twice.
         return toolError("The sales database didn't confirm the order. Before trying again, use list_orders to check whether it was saved.");
       }
-    },
+    }),
   );
 }

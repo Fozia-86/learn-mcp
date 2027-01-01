@@ -4,6 +4,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { adminsOnly } from "./company";
+import { limited } from "./rate-limit";
 import { databaseError } from "./sales";
 import { forTenant, type TenantContext } from "./tenant";
 
@@ -111,7 +112,7 @@ export function registerPlaybookTool(server: McpServer, who: TenantContext): voi
       // It can replace the company's old text, so it is marked as destructive.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async (changes) => {
+    limited(who, "update_company_playbook", async (changes) => {
       const refused = adminsOnly(who, "update_company_playbook");
       if (refused) return refused;
       try {
@@ -123,6 +124,6 @@ export function registerPlaybookTool(server: McpServer, who: TenantContext): voi
       } catch (error) {
         return databaseError("update_company_playbook", who, error);
       }
-    },
+    }),
   );
 }

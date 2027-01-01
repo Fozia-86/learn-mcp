@@ -1,4 +1,5 @@
 // Step 11 instruction 4: a draft order built over several calls, then saved once.
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedCompany } from "../db/seed-company";
@@ -15,7 +16,9 @@ beforeAll(async () => {
   [ali, sara] = await Promise.all([signUpAndConnect("Ali"), signUpAndConnect("Sara")]);
   await withDb(env.TEST_OWNER_URL, (db) => seedCompany(db, ali.orgId));
 }, 180_000);
-beforeEach(() => userState(ali).endSubmit(true)); // an empty draft
+// An empty object before each test: no draft, and no write calls counted yet.
+const empty = () => runInDurableObject(userState(ali), (_, state) => state.storage.deleteAll());
+beforeEach(empty);
 
 const call = (tool: string, args: Record<string, unknown> = {}, who = ali) => callTool(tool, args, who.token);
 const add = (product: string, quantity: number, customer?: string) => call("add_to_draft", { product, quantity, customer });
@@ -46,7 +49,10 @@ describe("building the draft", () => {
     await add("Product 0", 1, "Rabia Cafe");
     await Promise.all(Array.from({ length: 19 }, (_, i) => add(`Product ${i + 1}`, 1)));
     expect((await call("view_draft")).structuredContent.items).toHaveLength(20);
-    expect(text(await add("One too many", 1))).toContain("20 products at most");
+    await userState(ali).clearDraft();
+    // Past the write limit now (instruction 5), so this part asks the object itself.
+    for (let i = 0; i < 20; i++) await userState(ali).setItem({ product: `Product ${i}`, quantity: 1 }, "Rabia Cafe");
+    expect(await userState(ali).setItem({ product: "One too many", quantity: 1 })).toMatchObject({ ok: false, why: "too_many" });
   });
 
   it("needs a customer first, and never mixes two customers", async () => {

@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ROLES, type Auth } from "./auth";
+import { limited } from "./rate-limit";
 import { databaseError, READ_ONLY, toolError } from "./sales";
 import { readSettings, saveSettings, Settings } from "./settings";
 import type { TenantContext } from "./tenant";
@@ -109,7 +110,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
       outputSchema: z.object({ email: z.string(), role: z.string(), acceptAt: z.string(), expiresAt: z.string() }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (input) => {
+    limited(who, "invite_member", async (input) => {
       const refused = adminsOnly(who, "invite_member");
       if (refused) return refused;
       const email = input.email.toLowerCase(); // Better Auth stores emails in lower case
@@ -141,7 +142,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
         ],
         structuredContent: { email, role: input.role, acceptAt, expiresAt: expiresAt.toISOString() },
       };
-    },
+    }),
   );
 
   server.registerTool(
@@ -154,7 +155,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
       outputSchema: z.object({ email: z.string(), removed: z.boolean(), invitationsCancelled: z.number() }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async (input) => {
+    limited(who, "remove_member", async (input) => {
       const refused = adminsOnly(who, "remove_member");
       if (refused) return refused;
       const email = input.email.toLowerCase();
@@ -188,7 +189,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
         content: [{ type: "text", text: person ? `Removed ${email}. They lose access on their next call.` : `Cancelled the invitation for ${email}.` }],
         structuredContent: { email, removed: person !== null, invitationsCancelled },
       };
-    },
+    }),
   );
 
   server.registerTool(
@@ -221,7 +222,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
       outputSchema: SettingsOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async (changes) => {
+    limited(who, "update_company_settings", async (changes) => {
       const refused = adminsOnly(who, "update_company_settings");
       if (refused) return refused;
       try {
@@ -230,7 +231,7 @@ export function registerCompanyTools(server: McpServer, who: TenantContext, auth
       } catch (error) {
         return databaseError("update_company_settings", who, error);
       }
-    },
+    }),
   );
 
   // A person of THIS company, or null: someone from another company is "nobody" here.

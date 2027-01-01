@@ -5,6 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createOrder, CreateOrderInput, CreateOrderOutput, orderText, RequestError } from "./orders";
+import { limited } from "./rate-limit";
 import { logFailure, READ_ONLY, toolError } from "./sales";
 import { forTenant, type TenantContext } from "./tenant";
 import { MAX_PRODUCTS, userState, type Change, type Draft } from "./user-state";
@@ -70,14 +71,14 @@ export function registerDraftTools(server: McpServer, who: TenantContext): void 
       // The same call twice leaves the same draft. It touches only this unsaved draft.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ customer, product, quantity }) => {
+    limited(who, "add_to_draft", async ({ customer, product, quantity }) => {
       try {
         const change = await userState(who).setItem({ product, quantity }, customer);
         return change.ok ? answer(change.draft) : refused(change);
       } catch (error) {
         return unavailable("add_to_draft", who, error);
       }
-    },
+    }),
   );
 
   server.registerTool(
@@ -109,14 +110,14 @@ export function registerDraftTools(server: McpServer, who: TenantContext): void 
       outputSchema: DraftOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async () => {
+    limited(who, "clear_draft", async () => {
       try {
         const change = await userState(who).clearDraft();
         return change.ok ? answer(change.draft) : refused(change);
       } catch (error) {
         return unavailable("clear_draft", who, error);
       }
-    },
+    }),
   );
 
   server.registerTool(
@@ -129,7 +130,7 @@ export function registerDraftTools(server: McpServer, who: TenantContext): void 
       outputSchema: CreateOrderOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async () => {
+    limited(who, "submit_draft", async () => {
       const box = userState(who);
       let started: Change;
       try {
@@ -163,6 +164,6 @@ export function registerDraftTools(server: McpServer, who: TenantContext): void 
         return { content: [{ type: "text", text: `${orderText(order)}\nThe draft couldn't be emptied. Don't submit it again: use clear_draft.` }], structuredContent: order };
       }
       return { content: [{ type: "text", text: orderText(order) }], structuredContent: order };
-    },
+    }),
   );
 }

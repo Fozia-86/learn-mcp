@@ -11,6 +11,7 @@ import { z } from "zod";
 import { adminsOnly } from "./company";
 import { createEmbedder, toVector } from "./embed";
 import { embedPassages, LIMITS, nearestPassages, savePolicy, splitPolicy, tooLarge } from "./policies";
+import { limited } from "./rate-limit";
 import { databaseError, logFailure, READ, READ_ONLY, toolError } from "./sales";
 import { forTenant, type TenantContext } from "./tenant";
 
@@ -160,7 +161,7 @@ export function registerSearchTools(server: McpServer, who: TenantContext): void
       // Destructive, because a new version removes the old one. Sending it twice changes nothing more.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ documentId, text }) => {
+    limited(who, "add_policy_document", async ({ documentId, text }) => {
       const refused = adminsOnly(who, "add_policy_document");
       if (refused) return refused;
       let policy: ReturnType<typeof splitPolicy>;
@@ -190,6 +191,6 @@ export function registerSearchTools(server: McpServer, who: TenantContext): void
       } catch (error) {
         return databaseError("add_policy_document", who, error);
       }
-    },
+    }),
   );
 }

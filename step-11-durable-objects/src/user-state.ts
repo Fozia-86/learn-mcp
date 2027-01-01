@@ -1,5 +1,5 @@
 // UserState: one small Durable Object for each signed-in user in each company. It holds the
-// user's draft order, and will count their write calls (instruction 5).
+// user's draft order and counts their write calls.
 //
 // The Worker forgets everything between two requests. This object doesn't: every request
 // for one name reaches the same object, and it has its own storage, so the next message
@@ -20,6 +20,8 @@ const EMPTY: Draft = { customer: null, items: [] };
 export const MAX_PRODUCTS = 20; // create_order's own limit
 // A submit that never reported back (its request died) stops blocking the draft after this.
 const SUBMIT_TIMEOUT_MS = 60_000;
+export const WRITE_LIMIT = 20;
+const WRITE_WINDOW_MS = 60_000;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -73,6 +75,19 @@ export class UserState extends DurableObject<Env> {
   endSubmit(saved: boolean): void {
     if (saved) this.ctx.storage.kv.delete("draft");
     this.ctx.storage.kv.delete("submittingSince");
+  }
+
+  // May this user make one more write call now? It remembers when the last calls came, and
+  // looks back one minute from this moment. (Starting a new count at every full minute would
+  // let 40 through: 20 just before it and 20 just after.) A refused call isn't counted.
+  takeWriteCall(): { ok: true } | { ok: false; retryAfterSeconds: number } {
+    const now = Date.now();
+    const recent = (this.ctx.storage.kv.get<number[]>("writeCalls") ?? []).filter((time) => now - time < WRITE_WINDOW_MS);
+    if (recent.length >= WRITE_LIMIT) {
+      return { ok: false, retryAfterSeconds: Math.ceil((recent[0] + WRITE_WINDOW_MS - now) / 1000) };
+    }
+    this.ctx.storage.kv.put("writeCalls", [...recent, now]);
+    return { ok: true };
   }
 
   private isSubmitting(): boolean {
