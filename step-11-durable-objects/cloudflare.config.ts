@@ -1,6 +1,6 @@
 // Cloudflare config (cf 1.0): tells Cloudflare how to build and run this Worker.
 // It replaces wrangler.jsonc, and it is TypeScript, so a typo is a type error.
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 // Importing the entry point (cf reads only its path) lets cf work out the
 // Worker's types, such as env.AUTH_DB and the exports the tests call.
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
@@ -14,6 +14,11 @@ export default defineConfig(({ mode }) => ({
     compatibilityDate: "2026-12-30",
     entrypoint,
     observability: { enabled: true },
+    // The Durable Object classes this Worker has. This entry creates UserState on the first
+    // deploy, with SQLite storage (the kind the free plan has).
+    exports: {
+      UserState: exports.durableObject({ storage: "sqlite" }),
+    },
     env: {
       // Cloudflare D1: the sign-in database (users, sessions, companies and
       // the AI apps that connected). Used only for auth data.
@@ -41,6 +46,9 @@ export default defineConfig(({ mode }) => ({
       // Workers KV: short-lived copies of each company's settings, under org:<orgId>:settings.
       // The real settings are in Neon.
       SETTINGS_CACHE: bindings.kv({ id: "d46d988177ac4a308bf9203b7cc78100" }),
+      // One small store for each user: the draft order and the count of write calls. The
+      // code reaches it as env.USER_STATE, only through userState() in src/user-state.ts.
+      USER_STATE: bindings.durableObject({ worker: "learn-mcp-step-11", exportName: "UserState" }),
       // Workers AI: the model that turns text into embeddings (src/embed.ts). It runs at
       // Cloudflare even under cf dev, so local use counts toward the daily free allowance.
       AI: bindings.ai(),

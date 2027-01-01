@@ -109,6 +109,9 @@ async function withCors(response: Response): Promise<Response> {
   return copy;
 }
 
+// The Worker must export the class, so that Cloudflare can start objects from it.
+export { UserState } from "./user-state";
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
