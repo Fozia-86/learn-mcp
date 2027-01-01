@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => ({
       // token's issuer and audience from it. `cf dev` runs in "development"
       // mode on http://localhost:5173; a deploy uses the workers.dev address.
       BETTER_AUTH_URL: bindings.text(
-        mode === "development" ? "http://localhost:5173" : "https://learn-mcp-step-11.fozia-dev.workers.dev",
+        mode === "development" ? "http://localhost:5173" : "https://learn-mcp-step-11.fozia.workers.dev",
       ),
       // Signs sessions and the sign-in pages' query. A secret: set it with
       // cf workers secrets update BETTER_AUTH_SECRET, and in .dev.vars locally.

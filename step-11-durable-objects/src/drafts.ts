@@ -65,7 +65,7 @@ export function registerDraftTools(server: McpServer, who: TenantContext): void 
     {
       title: "Add to the draft order",
       description:
-        "Put one product in the user's draft order, or change its quantity. Use this when the user builds an order bit by bit, such as 'start an order for Rabia Cafe with 2 honey' or 'make it 3'. quantity is the full amount the draft should have, so call view_draft first if the user says 'more' or 'less' and you don't know the number. The draft is private to this user and still there in another chat. It is not an order yet: nothing is saved until submit_draft. If the user gives the whole order at once and wants it saved, use create_order.",
+        "Put one product in the user's draft order, or change its quantity. Use this when the user builds an order bit by bit, such as 'start an order for Rabia Cafe with 2 honey' or 'make it 3'. quantity is the full amount the draft should have, so call view_draft first if the user says 'more' or 'less' and you don't know the number. The draft is private to this user and still there in another chat, until 24 hours after its last change. It is not an order yet: nothing is saved until submit_draft. If the user gives the whole order at once and wants it saved, use create_order.",
       inputSchema: AddInput,
       outputSchema: DraftOutput,
       // The same call twice leaves the same draft. It touches only this unsaved draft.

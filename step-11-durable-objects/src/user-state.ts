@@ -25,6 +25,7 @@ const WRITE_WINDOW_MS = 60_000;
 // The same call, with the same input, this many times in a row is a loop, not a wish.
 export const REPEAT_LIMIT = 3;
 const REPEAT_MEMORY_MS = 5 * 60_000; // after 5 quiet minutes the same call is new again
+export const DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -57,13 +58,15 @@ export class UserState extends DurableObject<Env> {
     if (items.length > MAX_PRODUCTS) return { ok: false, why: "too_many", draft };
     const changed = { customer: name, items };
     this.ctx.storage.kv.put("draft", changed);
+    // An object has one alarm, so this replaces the last one: every change starts a new 24 hours.
+    this.ctx.storage.setAlarm(Date.now() + DRAFT_LIFETIME_MS);
     return { ok: true, draft: changed };
   }
 
   clearDraft(): Change {
     const draft = this.getDraft();
     if (this.isSubmitting()) return { ok: false, why: "submitting", draft };
-    this.ctx.storage.kv.delete("draft");
+    this.removeDraft();
     return { ok: true, draft: EMPTY };
   }
 
@@ -79,7 +82,7 @@ export class UserState extends DurableObject<Env> {
 
   // saved: clear the draft. Not saved: keep it, so the user loses nothing.
   endSubmit(saved: boolean): void {
-    if (saved) this.ctx.storage.kv.delete("draft");
+    if (saved) this.removeDraft();
     this.ctx.storage.kv.delete("submittingSince");
   }
 
@@ -102,6 +105,22 @@ export class UserState extends DurableObject<Env> {
     this.ctx.storage.kv.put("writeCalls", [...recent, now]);
     this.ctx.storage.kv.put("lastWriteCall", { fingerprint, times, at: now });
     return { ok: true };
+  }
+
+  // Cloudflare calls this when the alarm is due, even if nobody has used the object since.
+  // It can run twice, and that does no harm: the second time there is nothing to delete.
+  alarm(): void {
+    if (this.isSubmitting()) {
+      // The order may not be saved yet, so look again when the submit must be over.
+      this.ctx.storage.setAlarm(Date.now() + SUBMIT_TIMEOUT_MS);
+      return;
+    }
+    this.removeDraft();
+  }
+
+  private removeDraft(): void {
+    this.ctx.storage.kv.delete("draft");
+    this.ctx.storage.deleteAlarm(); // nothing left to clean up
   }
 
   private isSubmitting(): boolean {
