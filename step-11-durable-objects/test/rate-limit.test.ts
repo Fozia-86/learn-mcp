@@ -1,4 +1,5 @@
-// Step 11 instruction 5: at most 20 write calls a minute for each user, counted exactly.
+// Step 11 instruction 5: at most 20 write calls a minute for each user, counted exactly,
+// and the same call at most 3 times in a row.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +9,7 @@ import { signUpAndConnect } from "./oauth";
 import { WRITES } from "./two-companies";
 
 const box = (userId: string, orgId = "org_A") => userState({ orgId, userId });
-const calls = (userId: string, count: number) => Promise.all(Array.from({ length: count }, () => box(userId).takeWriteCall()));
+const calls = (userId: string, count: number) => Promise.all(Array.from({ length: count }, () => box(userId).takeWriteCall(crypto.randomUUID())));
 const allowed = (results: { ok: boolean }[]) => results.filter((result) => result.ok).length;
 // Make this user's last calls look `ms` older, instead of waiting for a minute.
 const makeOlder = (userId: string, ms: number) =>
@@ -23,17 +24,17 @@ describe("the count in the object", () => {
 
   it("counts each user alone, and the same user alone in each company", async () => {
     await calls("busy", 20);
-    expect((await box("busy").takeWriteCall()).ok).toBe(false);
-    expect((await box("calm").takeWriteCall()).ok).toBe(true);
-    expect((await box("busy", "org_B").takeWriteCall()).ok).toBe(true);
+    expect((await box("busy").takeWriteCall("another")).ok).toBe(false);
+    expect((await box("calm").takeWriteCall("another")).ok).toBe(true);
+    expect((await box("busy", "org_B").takeWriteCall("another")).ok).toBe(true);
   });
 
   it("says how long to wait, and opens again after that", async () => {
     await calls("waits", 20);
     await makeOlder("waits", 45_000);
-    const refused = await box("waits").takeWriteCall();
+    const refused = await box("waits").takeWriteCall("another");
     expect(refused).toMatchObject({ ok: false });
-    if (!refused.ok) expect(refused.retryAfterSeconds).toBeGreaterThan(10), expect(refused.retryAfterSeconds).toBeLessThanOrEqual(15);
+    if (!refused.ok && refused.why === "limit") expect(refused.retryAfterSeconds).toBeGreaterThan(10), expect(refused.retryAfterSeconds).toBeLessThanOrEqual(15);
     await makeOlder("waits", 15_000);
     expect(allowed(await calls("waits", 25))).toBe(20);
   });
@@ -43,7 +44,7 @@ describe("the tools", () => {
   let ali: Awaited<ReturnType<typeof signUpAndConnect>>;
   beforeAll(async () => {
     ali = await signUpAndConnect("Ali");
-    await Promise.all(Array.from({ length: 20 }, () => userState(ali).takeWriteCall()));
+    await Promise.all(Array.from({ length: 20 }, () => userState(ali).takeWriteCall(crypto.randomUUID())));
   });
 
   // Arguments that each tool's schema takes, so the call reaches the limit.
@@ -83,5 +84,40 @@ describe("the tools", () => {
     } finally {
       (env as { USER_STATE: unknown }).USER_STATE = original;
     }
+  });
+});
+
+describe("the same call again and again", () => {
+  const turns = async (userId: string, fingerprints: string[]) => {
+    const answers: boolean[] = [];
+    for (const fingerprint of fingerprints) answers.push((await box(userId).takeWriteCall(fingerprint)).ok);
+    return answers;
+  };
+
+  it("is stopped the fourth time in a row", async () => {
+    expect(await turns("loop", ["a", "a", "a", "a", "a"])).toEqual([true, true, true, false, false]);
+  });
+
+  it("starts again after another call", async () => {
+    expect(await turns("mixed", ["a", "a", "a", "b", "a"])).toEqual([true, true, true, true, true]);
+  });
+
+  it("is new again after 5 quiet minutes", async () => {
+    await turns("later", ["a", "a", "a"]);
+    await runInDurableObject(box("later"), (_, state) => {
+      const last = state.storage.kv.get<{ at: number }>("lastWriteCall")!;
+      state.storage.kv.put("lastWriteCall", { ...last, at: last.at - 5 * 60_000 });
+    });
+    expect(await turns("later", ["a"])).toEqual([true]);
+  });
+
+  it("tells the model to stop and ask the user, and other input still works", async () => {
+    const sara = await signUpAndConnect("Sara");
+    const add = (quantity: number) => callTool("add_to_draft", { customer: "Rabia Cafe", product: "Honey 500g", quantity }, sara.token);
+    for (let i = 0; i < 3; i++) expect((await add(2)).isError).toBeFalsy();
+    const fourth = await add(2);
+    expect(fourth.isError).toBe(true);
+    expect(fourth.content[0].text).toMatch(/looks stuck.*Don't send it again\. Tell the user/);
+    expect((await add(3)).isError).toBeFalsy();
   });
 });

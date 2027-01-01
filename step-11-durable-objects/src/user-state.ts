@@ -22,11 +22,17 @@ export const MAX_PRODUCTS = 20; // create_order's own limit
 const SUBMIT_TIMEOUT_MS = 60_000;
 export const WRITE_LIMIT = 20;
 const WRITE_WINDOW_MS = 60_000;
+// The same call, with the same input, this many times in a row is a loop, not a wish.
+export const REPEAT_LIMIT = 3;
+const REPEAT_MEMORY_MS = 5 * 60_000; // after 5 quiet minutes the same call is new again
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 // Every method answers with a value, also when it says no: then the tool can explain it.
 export type Change = { ok: true; draft: Draft } | { ok: false; why: "other_customer" | "no_customer" | "too_many" | "submitting"; draft: Draft };
+
+// The answer to "may this user make one more write call now?"
+export type WriteTurn = { ok: true } | { ok: false; why: "repeated" } | { ok: false; why: "limit"; retryAfterSeconds: number };
 
 // No method below waits for anything between reading and writing the storage. So two calls
 // that arrive together run one after the other, and neither works with an old draft.
@@ -77,16 +83,24 @@ export class UserState extends DurableObject<Env> {
     this.ctx.storage.kv.delete("submittingSince");
   }
 
-  // May this user make one more write call now? It remembers when the last calls came, and
-  // looks back one minute from this moment. (Starting a new count at every full minute would
-  // let 40 through: 20 just before it and 20 just after.) A refused call isn't counted.
-  takeWriteCall(): { ok: true } | { ok: false; retryAfterSeconds: number } {
+  // Two checks. First: is this the same call again, more than 3 times in a row? Any other
+  // write call in between starts the count again.
+  // Second: 20 calls a minute. It remembers when the last calls came, and looks back one
+  // minute from this moment. (Starting a new count at every full minute would let 40
+  // through: 20 just before it and 20 just after.) A refused call isn't counted.
+  takeWriteCall(fingerprint: string): WriteTurn {
     const now = Date.now();
+    const last = this.ctx.storage.kv.get<{ fingerprint: string; times: number; at: number }>("lastWriteCall");
+    const isSame = last !== undefined && last.fingerprint === fingerprint && now - last.at < REPEAT_MEMORY_MS;
+    const times = isSame ? last.times + 1 : 1;
+    if (times > REPEAT_LIMIT) return { ok: false, why: "repeated" };
+
     const recent = (this.ctx.storage.kv.get<number[]>("writeCalls") ?? []).filter((time) => now - time < WRITE_WINDOW_MS);
     if (recent.length >= WRITE_LIMIT) {
-      return { ok: false, retryAfterSeconds: Math.ceil((recent[0] + WRITE_WINDOW_MS - now) / 1000) };
+      return { ok: false, why: "limit", retryAfterSeconds: Math.ceil((recent[0] + WRITE_WINDOW_MS - now) / 1000) };
     }
     this.ctx.storage.kv.put("writeCalls", [...recent, now]);
+    this.ctx.storage.kv.put("lastWriteCall", { fingerprint, times, at: now });
     return { ok: true };
   }
 
