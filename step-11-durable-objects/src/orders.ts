@@ -178,7 +178,7 @@ async function orderFormLists(db: Client, orgId: string): Promise<z.infer<typeof
 
 // ---------- create_order ----------
 
-const CreateOrderInput = z.object({
+export const CreateOrderInput = z.object({
   customer: z.string().trim().min(1).max(80).describe("The customer's full name, as list_orders shows it"),
   items: z
     .array(
@@ -196,7 +196,7 @@ const CreateOrderInput = z.object({
     .describe("What was ordered. Each product once. There is no price: the server uses today's price"),
 });
 
-const CreateOrderOutput = z.object({
+export const CreateOrderOutput = z.object({
   currency: z.literal("PKR"),
   order_id: z.number(),
   order_date: z.string(),
@@ -207,9 +207,10 @@ const CreateOrderOutput = z.object({
 
 // A mistake in the request that the model can put right. Its message is written
 // for the model, so it is safe to show. Throwing it also rolls the order back.
-class RequestError extends Error {}
+export class RequestError extends Error {}
 
-async function createOrder(db: Client, orgId: string, input: z.infer<typeof CreateOrderInput>) {
+// Used by create_order below and by submit_draft (src/drafts.ts).
+export async function createOrder(db: Client, orgId: string, input: z.infer<typeof CreateOrderInput>) {
   const customers = await db.query<{ customer_id: number; name: string }>(
     "SELECT customer_id, name FROM customers WHERE org_id = $1 AND lower(name) = lower($2)",
     [orgId, input.customer],
@@ -257,6 +258,11 @@ async function createOrder(db: Client, orgId: string, input: z.infer<typeof Crea
     items,
     total: items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0),
   };
+}
+
+export function orderText(order: z.infer<typeof CreateOrderOutput>): string {
+  const lines = order.items.map((i) => `- ${i.product}: ${i.quantity} x ${i.unit_price}`);
+  return `Order ${order.order_id} saved for ${order.customer}, ${order.order_date}. Total ${order.total} PKR.\n${lines.join("\n")}`;
 }
 
 // ---------- The tools ----------
@@ -390,7 +396,7 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
     {
       title: "Record a new order",
       description:
-        "Record a new order for one of the user's company's existing customers, dated today, at today's prices. Use this only when the user asks to add an order, and check the customer, products and quantities with them first if anything is unclear. It can't change or delete an order, or add a customer or product. Calling it twice records two orders.",
+        "Record a new order for one of the user's company's existing customers, dated today, at today's prices. Use this only when the user asks to add an order, and check the customer, products and quantities with them first if anything is unclear. It can't change or delete an order, or add a customer or product. Calling it twice records two orders. When the user builds an order over several messages, use add_to_draft.",
       inputSchema: CreateOrderInput,
       outputSchema: CreateOrderOutput,
       // It writes, but only adds: nothing that exists is changed or removed.
@@ -399,11 +405,7 @@ export function registerOrderTools(server: McpServer, who: TenantContext): void 
     async (input) => {
       try {
         const order = await forTenant(who, (db) => createOrder(db, who.orgId, input));
-        const lines = order.items.map((i) => `- ${i.product}: ${i.quantity} x ${i.unit_price}`);
-        return {
-          content: [{ type: "text", text: `Order ${order.order_id} saved for ${order.customer}, ${order.order_date}. Total ${order.total} PKR.\n${lines.join("\n")}` }],
-          structuredContent: order,
-        };
+        return { content: [{ type: "text", text: orderText(order) }], structuredContent: order };
       } catch (error) {
         if (error instanceof RequestError) return toolError(error.message);
         logFailure("create_order", who, error);

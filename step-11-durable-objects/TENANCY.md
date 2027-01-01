@@ -69,6 +69,7 @@ How this server keeps Stockroom's customer companies (tenants) apart, and why. W
 | Token check | `src/index.ts` | `org_id` claim, then membership and role from D1 on every request | Move into the tenant module, and add `tier` (instruction 3) |
 | Company choice at connect | `src/auth.ts` | The sign-in picks one company for the user | A page where a user with two companies picks one (instruction 3) |
 | Order tools: `list_orders`, `get_sales_summary`, `create_order` | `src/orders.ts` | `forTenant(who, ...)`, and `org_id = $1` in every query | Take the tenant context; the router picks the database (instructions 3 and 4) |
+| Draft orders | `src/user-state.ts`, `src/drafts.ts` | One Durable Object for each user in each company, named `org:<orgId>:user:<userId>` by `tenantObjectName()`. Only `userState(who)` opens one, and no tool takes a name or an ID. `submit_draft` writes through `forTenant(who, ...)` | Built in step 11 |
 | Sales tools: `describe_schema`, `answer_business_question`, `compare_designs` | `src/sales.ts` | The same | The same |
 | Company tools: members, invitations, `list_my_companies` | `src/company.ts` | D1, filtered by `who.orgId` or `who.userId`. **D1 has no RLS**, so the filter is the only lock | Tested across companies in `test/tenancy/` |
 | Company settings | `src/settings.ts` | The company's own Neon database, with RLS | Built in instruction 5 |

@@ -1,7 +1,7 @@
 // Step 11: the sales server for many companies, with screens (src/widgets.ts) and skills (src/skills.ts). Business data is in Neon Postgres,
 // sign-in data in D1. src/tenant.ts decides which company a request is for.
 // Tools (the model picks): list_orders, get_sales_summary and create_order
-// (src/orders.ts),
+// (src/orders.ts), the draft order tools (src/drafts.ts),
 // describe_schema, answer_business_question and compare_designs (src/sales.ts),
 // search_sales_policy, find_products and add_policy_document (src/search.ts),
 // and the company tools: members, invitations and settings (src/company.ts).
@@ -12,6 +12,7 @@ import { McpServer, type McpRequestContext } from "@modelcontextprotocol/server"
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth, mcpResourceUrl } from "./auth";
 import { registerCompanyTools } from "./company";
+import { registerDraftTools } from "./drafts";
 import { registerOrderTools } from "./orders";
 import { consentPage, invitationsPage, selectCompanyPage, signInPage, ssoSetupPage } from "./pages";
 import { registerPlaybookTool } from "./playbook";
@@ -32,6 +33,7 @@ function createServer(context: McpRequestContext): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-11", version: "0.11.0" });
 
   registerOrderTools(server, who);
+  registerDraftTools(server, who);
   registerSalesTools(server, who);
   registerSearchTools(server, who);
   registerCompanyTools(server, who, auth);
