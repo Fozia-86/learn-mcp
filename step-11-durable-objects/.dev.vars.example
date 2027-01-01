@@ -1,0 +1,4 @@
+# Copy this file to .dev.vars for cf dev. .dev.vars is git-ignored: never commit it.
+# Make your own random secret with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
