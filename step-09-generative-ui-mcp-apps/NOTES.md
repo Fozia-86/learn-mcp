@@ -2,7 +2,7 @@
 
 Live server: https://learn-mcp-step-09.fozia-dev.workers.dev/mcp
 Route: Semester edition
-Hours: in class: · at home: · total:
+Hours: in class: 2 (online) · at home: more than 8 · total: more than 10
 
 > Notes set up with Claude. The practice answers, decisions and reflection are mine.
 
@@ -100,12 +100,14 @@ What was different between the apps:
 
 ## My decisions
 
+**Ten orders on one page, with a Next button.** With 80 orders on one page the table would be long. With 10 on a page, an order is easy to find and the page is not a mess. The downside is that Next takes a little time, because the page has to get the next orders from the server.
+
 ## Practice
 
-Practice:
+Practice: 1 B, 2 C, 3 D, 4 C, 5 C, 6 D, 7 D, 8 C, 9 A, 10 D, 11 B, 12 C, 13 B, 14 C, 15 C
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: About widgets. When Claude brings our data, it doesn't have to be only text: we can build a widget that shows a table, a chart or a summary.
+- What was hard, and how I got past it: It took me time to understand the word "page". It became clear at the end, in the 15 practice questions: the page is the widget.
+- What I will learn next on my own: In the questions, all the concepts get mixed up for me, so I will practise this part more.
